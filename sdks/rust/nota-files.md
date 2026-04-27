@@ -1,28 +1,28 @@
 # Rust: .nota Files
 
-`NotaFileClient` in the Rust SDK creates, signs, parses, validates, and serializes `.nota` files. Everything on this page is off-chain and synchronous: no network, no async, just local cryptography over `serde_json`. Access the client as `ntm.nota()`.
+`NotaFileClient` in the Rust SDK creates, signs, parses, validates, and serializes `.nota` files. Everything on this page is off-chain and synchronous: no network, no async, just local cryptography over `serde_json`. Access the client as the `nota` field on the `Notareum` factory: `ntm.nota`.
 
 ## Builder pattern
 
 The builder is owned: each method consumes and returns `NotaBuilder`, which makes signing and validation ordering explicit in the type system.
 
 ```rust
-use notareum_sdk::types::CreateNotaOptions;
+use notareum::CreateNotaOptions;
 
-let builder = ntm.nota().create(CreateNotaOptions {
-    r#type: "address".into(),
+let builder = ntm.nota.create(CreateNotaOptions {
+    type_: "address".into(),
     chain_name: "ethereum".into(),
     chain_id: 1,
     identifier: "0xabc...".into(),
-    ..Default::default()
+    ..CreateNotaOptions::new("address", "ethereum", 1, "0xabc...")
 })?;
 
 let signed = builder.validate()?.sign(&private_key_hex)?;
-let file = signed.clone().build();       // NotaFile
-let wire = signed.serialize()?;           // canonical JSON
+let file   = signed.clone().build();    // NotaFile
+let wire   = signed.serialize()?;        // canonical JSON
 ```
 
-`CreateNotaOptions` is `#[derive(Default)]`, so optional fields can be skipped with `..Default::default()`.
+`CreateNotaOptions::new(type_, chain_name, chain_id, identifier)` builds an instance with only the required fields populated; the optional fields default to `None`. The struct field is named `type_` (trailing underscore) because `type` is a reserved Rust keyword.
 
 ## `create(options)`
 
@@ -35,11 +35,11 @@ pub fn create(
 ) -> Result<NotaBuilder, SdkError>
 ```
 
-`CreateNotaOptions` fields mirror the TS/Python SDKs: `r#type`, `chain_name`, `chain_id`, `network`, `identifier`, `name`, `alias`, `description`, `resource_metadata`, `issuer_name`, `issuer_entity_type`. All string fields accept `String` or `&str` via `Into`.
+`CreateNotaOptions` fields mirror the TS/Python SDKs: `type_`, `chain_name`, `chain_id`, `network`, `identifier`, `name`, `alias`, `description`, `resource_metadata`, `issuer_name`, `issuer_entity_type`.
 
 ## `sign(private_key_hex)`
 
-Signs the builder payload with a private key hex string. Produces a 65-byte ECDSA signature:
+Signs the builder payload with a private key hex string. Produces a 65-byte ECDSA (secp256k1) signature using EIP-191 personal-sign over a canonical message:
 
 ```rust
 pub fn sign(
@@ -48,7 +48,7 @@ pub fn sign(
 ) -> Result<Self, SdkError>
 ```
 
-The `mut self` receiver signals that the builder is consumed and replaced with a signed version. After signing, further mutation raises a validation error.
+After signing, the builder carries an attached `Signature` and any further mutation will fail validation.
 
 ## `validate()`
 
@@ -74,20 +74,18 @@ pub fn serialize(&self, nota: &NotaFile) -> Result<String, SdkError>
 ## End-to-end example
 
 ```rust
-use notareum_sdk::{Notareum, types::CreateNotaOptions};
-
-let ntm = Notareum::new(config)?;
+use notareum::CreateNotaOptions;
 
 // Producer
-let signed = ntm.nota()
+let signed = ntm.nota
     .create(CreateNotaOptions {
-        r#type: "address".into(),
+        type_: "address".into(),
         chain_name: "ethereum".into(),
         chain_id: 1,
         identifier: "0xabc...".into(),
         alias: Some("alice.eth".into()),
         issuer_name: Some("Alice".into()),
-        ..Default::default()
+        ..CreateNotaOptions::new("address", "ethereum", 1, "0xabc...")
     })?
     .validate()?
     .sign(&private_key_hex)?;
@@ -95,8 +93,8 @@ let signed = ntm.nota()
 let wire = signed.serialize()?;
 
 // Consumer
-let parsed = ntm.nota().parse(&wire)?;
-ntm.nota().validate(&parsed)?;
+let parsed = ntm.nota.parse(&wire)?;
+ntm.nota.validate(&parsed)?;
 println!(
     "{} signed by {}",
     parsed.resource.identifier,
@@ -106,7 +104,11 @@ println!(
 
 ## Errors
 
-All fallible calls return `Result<T, SdkError>`. `SdkError` variants cover parsing failures, schema issues, signature mismatch, and invalid resource type references. Build against the `thiserror` display or pattern-match to branch on specific cases; see [Error Codes](../../reference/error-codes.md) for a cross-SDK mapping.
+All fallible calls return `Result<T, SdkError>`. `SdkError` variants cover parsing failures, schema issues, signature mismatch, and invalid resource type references. Build against the `thiserror` display impl or pattern-match to branch on specific cases; see [Error Codes](../../reference/error-codes.md) for a cross-SDK mapping.
+
+## Lower-level primitives
+
+The off-chain building blocks (`.nota` builder/parser/validator, keccak256, EIP-191 signing, resource id derivation, quorum/tier math) live under [`notareum::core`] and are re-exported transitively by the high-level clients. Reach into `notareum::core` directly if you need to use the primitives without the contract layer.
 
 ## Related
 

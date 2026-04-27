@@ -1,6 +1,6 @@
 # Rust: Registry
 
-`RegistryClient` wraps the `NotaRegistry` contract and is accessible as `ntm.registry()`. It registers resources, resolves aliases, revokes records, and computes resource IDs locally. All on-chain methods are `async` and require the client to be configured with a signer.
+`RegistryClient` wraps the `NotaRegistry` contract and is accessible as the `registry` field on the `Notareum` factory: `ntm.registry`. It registers resources, resolves aliases, revokes records, and computes resource IDs locally. All on-chain methods are `async`; write methods require the client to be configured with a signer.
 
 ## Write methods
 
@@ -19,7 +19,7 @@ pub async fn register_resource(
 ) -> Result<String, SdkError>
 ```
 
-`proof_hash` is the `keccak256` of the canonical `.nota` serialization as a `0x`-prefixed hex string. Pass `None` for `alias` to skip the alias assignment.
+`proof_hash` is the `keccak256` of the canonical `.nota` serialization as a `0x`-prefixed hex string. Pass `None` for `alias` to skip alias assignment.
 
 ### `revoke_resource`
 
@@ -102,40 +102,44 @@ The output matches the on-chain derivation exactly, so you can predict the ID be
 ## Full example
 
 ```rust
-use notareum_sdk::{Notareum, types::CreateNotaOptions};
-use alloy_primitives::keccak256;
-
-let ntm = Notareum::new(config)?;
+use notareum::CreateNotaOptions;
+use tiny_keccak::{Hasher, Keccak};
 
 // 1. Create and sign a .nota file
-let signed = ntm.nota()
+let signed = ntm.nota
     .create(CreateNotaOptions {
-        r#type: "address".into(),
+        type_: "address".into(),
         chain_name: "ethereum".into(),
         chain_id: 1,
         identifier: "0xabc...".into(),
         alias: Some("alice.eth".into()),
-        ..Default::default()
+        ..CreateNotaOptions::new("address", "ethereum", 1, "0xabc...")
     })?
     .validate()?
     .sign(&private_key_hex)?;
 
 let wire = signed.serialize()?;
 
-// 2. Compute proof hash
-let proof_hash = format!("0x{}", hex::encode(keccak256(wire.as_bytes())));
+// 2. Compute proof hash (keccak256 of canonical bytes)
+let mut hasher = Keccak::v256();
+let mut out = [0u8; 32];
+hasher.update(wire.as_bytes());
+hasher.finalize(&mut out);
+let proof_hash = format!("0x{}", hex::encode(out));
 
 // 3. Register
-let tx_hash = ntm.registry()
+let tx_hash = ntm.registry
     .register_resource(0u8, 1u64, "0xabc...", &proof_hash, Some("alice.eth"))
     .await?;
-println!("Registered: {}", tx_hash);
+println!("Registered: {tx_hash}");
 
 // 4. Later, anyone resolves it
-let resource_id = ntm.registry().resolve_alias("alice.eth").await?;
-let info = ntm.registry().get_resource(&resource_id).await?;
+let resource_id = ntm.registry.resolve_alias("alice.eth").await?;
+let info = ntm.registry.get_resource(&resource_id).await?;
 println!("{} level={}", info.owner, info.verification_level);
 ```
+
+> `tiny_keccak` and `hex` are already transitive dependencies of the SDK; you can also reach into `notareum::core::crypto` for a thin keccak helper instead of pulling them in directly.
 
 ## See also
 

@@ -1,35 +1,37 @@
 # Rust: API Reference
 
-Complete method surface for the `notareum-sdk` Rust crate. All `async` methods require a Tokio runtime; all write methods require a signer in the client configuration.
+Complete method surface for the `notareum` Rust crate (published on crates.io). All `async` methods require a Tokio runtime; all write methods require a signer in the client configuration.
 
 ## Factory
 
 ```rust
-use notareum_sdk::{Notareum, ClientConfig, ContractAddresses};
+use notareum::{Notareum, ClientConfig, ContractAddresses, SdkError};
 
-pub fn new(config: ClientConfig) -> Result<Notareum, SdkError>
+impl Notareum {
+    pub fn new(config: ClientConfig) -> Result<Notareum, SdkError>;
+}
 
 pub struct ClientConfig {
-    pub provider: /* alloy provider */,
-    pub signer: Option<PrivateKeySigner>,
+    pub provider: std::sync::Arc<ethers::providers::Provider<ethers::providers::Http>>,
+    pub signer:   Option<ethers::signers::LocalWallet>,
     pub contracts: ContractAddresses,
 }
 
 pub struct ContractAddresses {
-    pub nota_token: String,
-    pub ve_nota: String,
-    pub validator_staking: String,
-    pub nota_registry: String,
+    pub access_manager:      String,
+    pub nota_token:          String,
+    pub ve_nota:             String,
+    pub validator_staking:   String,
+    pub nota_registry:       String,
     pub verification_engine: String,
-    pub slashing_manager: String,
-    pub fee_manager: String,
-    pub access_manager: String,
+    pub slashing_manager:    String,
+    pub fee_manager:         String,
 }
 ```
 
-Each sub-client is reachable via its accessor: `ntm.nota()`, `ntm.registry()`, `ntm.verification()`, `ntm.staking()`, `ntm.governance()`, `ntm.fee()`.
+Each sub-client is a public field on the `Notareum` struct: `ntm.nota`, `ntm.registry`, `ntm.verification`, `ntm.staking`, `ntm.governance`, `ntm.fee`.
 
-## `NotaFileClient` (`ntm.nota()`)
+## `NotaFileClient` (`ntm.nota`)
 
 ```rust
 impl NotaFileClient {
@@ -46,9 +48,32 @@ impl NotaBuilder {
     pub fn serialize(&self) -> Result<String, SdkError>;
     pub fn build(self) -> NotaFile;
 }
+
+pub struct CreateNotaOptions {
+    pub type_: String,            // `type` is reserved in Rust; field is `type_`
+    pub chain_name: String,
+    pub chain_id: u64,
+    pub network: Option<String>,
+    pub identifier: String,
+    pub name: Option<String>,
+    pub alias: Option<String>,
+    pub description: Option<String>,
+    pub resource_metadata: Option<serde_json::Value>,
+    pub issuer_name: Option<String>,
+    pub issuer_entity_type: Option<String>,
+}
+
+impl CreateNotaOptions {
+    pub fn new(
+        type_: impl Into<String>,
+        chain_name: impl Into<String>,
+        chain_id: u64,
+        identifier: impl Into<String>,
+    ) -> Self;
+}
 ```
 
-## `RegistryClient` (`ntm.registry()`)
+## `RegistryClient` (`ntm.registry`)
 
 ```rust
 impl RegistryClient {
@@ -79,7 +104,7 @@ impl RegistryClient {
 }
 ```
 
-## `VerificationClient` (`ntm.verification()`)
+## `VerificationClient` (`ntm.verification`)
 
 ```rust
 impl VerificationClient {
@@ -97,31 +122,31 @@ impl VerificationClient {
 
     pub async fn get_verification_request(
         &self,
-        request_id: U256,
-    ) -> Result<VerificationRequest, SdkError>;
+        request_id: ethers::types::U256,
+    ) -> Result<VerificationRequestInfo, SdkError>;
 
     pub async fn get_verification_fee(
         &self,
         level: VerificationLevel,
-    ) -> Result<U256, SdkError>;
+    ) -> Result<ethers::types::U256, SdkError>;
 }
 ```
 
-## `StakingClient` (`ntm.staking()`)
+## `StakingClient` (`ntm.staking`)
 
 ```rust
 impl StakingClient {
-    pub async fn stake(&self, amount: U256) -> Result<String, SdkError>;
+    pub async fn stake(&self, amount: ethers::types::U256) -> Result<String, SdkError>;
     pub async fn unstake(&self) -> Result<String, SdkError>;
     pub async fn claim_stake(&self) -> Result<String, SdkError>;
 
     pub async fn get_validator_info(&self, address: &str) -> Result<ValidatorInfo, SdkError>;
     pub async fn get_tier(&self, address: &str) -> Result<ValidatorTier, SdkError>;
-    pub async fn get_daily_verifications_remaining(&self, address: &str) -> Result<U256, SdkError>;
+    pub async fn get_daily_verifications_remaining(&self, address: &str) -> Result<ethers::types::U256, SdkError>;
 }
 ```
 
-## `GovernanceClient` (`ntm.governance()`)
+## `GovernanceClient` (`ntm.governance`)
 
 ```rust
 impl GovernanceClient {
@@ -139,7 +164,9 @@ impl GovernanceClient {
 }
 ```
 
-## `FeeClient` (`ntm.fee()`)
+`U256` here refers to `ethers::types::U256`.
+
+## `FeeClient` (`ntm.fee`)
 
 ```rust
 impl FeeClient {
@@ -168,6 +195,20 @@ pub enum ValidatorTier { None, Bronze, Silver, Gold, Platinum }
 ```
 
 The `ValidatorTier` variants map to protocol tiers `BASIC`, `PROFESSIONAL`, `ENTERPRISE`, `INSTITUTIONAL` (see [Staking and Tiers](../../protocol/staking-and-tiers.md)).
+
+## Off-chain primitives module: `notareum::core`
+
+The merged `core` module exposes the lower-level building blocks used by the high-level clients:
+
+- `notareum::core::crypto` (keccak256, EIP-191 personal-sign signer/verifier)
+- `notareum::core::nota` (`NotaFile` types, builder, parser, validator)
+- `notareum::core::registry` (resource id derivation, resource types)
+- `notareum::core::staking` (tier types)
+- `notareum::core::verification` (quorum math, types)
+- `notareum::core::constants` (schema version, resource type constants)
+- `notareum::core::error::CoreError`
+
+These primitives are byte-compatible with the TS and Python SDKs and can be used standalone (e.g. in WASM contexts) without instantiating a `Notareum` client.
 
 ## Errors
 
