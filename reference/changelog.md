@@ -8,7 +8,7 @@ Sections per release cover, where relevant:
 - **Contracts** (`github.com/notareum/contracts`)
 - **TypeScript SDK** (`@notareum/sdk`)
 - **Python SDK** (`notareum`)
-- **Rust SDK** (`notareum-sdk`)
+- **Rust SDK** (`notareum`)
 - **dApp** (`github.com/notareum/dapp`)
 
 ## Unreleased
@@ -86,10 +86,11 @@ Initial public alpha. Targets Ethereum Sepolia for end-to-end testing. Mainnet d
 - 189 tests passing across unit, integration, and protocol-round-trip suites.
 
 ### Rust SDK
-- Crate: `notareum-sdk`.
-- Runtime support: Rust 1.75+, `tokio` async, `alloy` 0.8 for EVM transport.
+- Crate: `notareum` (single crate, published on crates.io).
+- Runtime support: Rust edition 2021 (stable), `tokio` async, `ethers` v2 for EVM transport and signing.
 - Strongly typed errors via `thiserror`.
 - `serde` serialization with custom canonicalization matching TS/Python outputs.
+- Workspace collapsed: former `notareum-core` crate now lives at `notareum::core` and is re-exported transitively through the high-level clients.
 - Suitable for validator nodes, indexers, and embedded agents.
 - Approximately 127 tests passing across unit, integration, and property-based suites.
 
