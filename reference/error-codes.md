@@ -243,11 +243,11 @@ except NotareumError as e:
 ### Rust
 
 ```rust
-use notareum_sdk::{Notareum, Error};
+use notareum::{Notareum, SdkError};
 
-match ntm.registry().register_resource(&nota).await {
+match ntm.registry.register_resource(0u8, 1u64, identifier, &proof_hash, alias).await {
     Ok(tx) => { /* ... */ }
-    Err(Error::Registry { code, .. }) if code == "REG_ALREADY_REGISTERED" => {
+    Err(SdkError::Contract { reason, .. }) if reason == "REG_ALREADY_REGISTERED" => {
         /* update instead */
     }
     Err(e) => return Err(e.into()),

@@ -20,7 +20,7 @@ The GitHub organization hosts every protocol repository:
 - `contracts`: Solidity smart contracts, Hardhat config, deployment scripts.
 - `notareum-ts-sdk`: TypeScript SDK (`@notareum/sdk`).
 - `notareum-py-sdk`: Python SDK (`notareum`).
-- `notareum-rs-sdk`: Rust SDK (`notareum-sdk`).
+- `notareum-rs-sdk`: Rust SDK (crate `notareum`).
 - `dapp`: Reference dApp (Next.js, wagmi v2).
 - `whitepaper`: LaTeX whitepaper sources.
 - `docs`: Documentation site (this content).

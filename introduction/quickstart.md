@@ -132,24 +132,34 @@ print(signed.serialize())
 ## Rust equivalent
 
 ```rust
-use notareum_sdk::{Notareum, CreateNotaOptions};
-use ethers::signers::LocalWallet;
+use std::sync::Arc;
+use notareum::{Notareum, ClientConfig, ContractAddresses, CreateNotaOptions};
+use ethers::providers::{Http, Provider};
+use ethers::signers::{LocalWallet, Signer};
 
-let wallet: LocalWallet = "<hex-private-key>".parse()?;
-let ntm = Notareum::builder().signer(wallet.clone()).build()?;
+let provider = Arc::new(Provider::<Http>::try_from(std::env::var("RPC_URL")?)?);
+let wallet: LocalWallet = std::env::var("PRIVATE_KEY")?.parse()?;
+let private_key_hex = std::env::var("PRIVATE_KEY")?;
 
-let nota = ntm.nota().create(CreateNotaOptions {
-    r#type: "address".into(),
-    chain_id: 1,
+let ntm = Notareum::new(ClientConfig {
+    provider,
+    signer: Some(wallet.clone()),
+    contracts: /* ContractAddresses { ... } */,
+})?;
+
+let signed = ntm.nota.create(CreateNotaOptions {
+    type_: "address".into(),
     chain_name: "ethereum".into(),
-    identifier: wallet.address().to_string(),
+    chain_id: 1,
+    identifier: format!("{:#x}", wallet.address()),
     name: Some("My Main Wallet".into()),
     alias: Some("me.nota".into()),
-    ..Default::default()
+    ..CreateNotaOptions::new("address", "ethereum", 1, format!("{:#x}", wallet.address()))
 })?
-.sign(&wallet).await?;
+.validate()?
+.sign(&private_key_hex)?;
 
-println!("{}", nota.serialize()?);
+println!("{}", signed.serialize()?);
 ```
 
 ## What to read next

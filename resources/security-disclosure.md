@@ -81,7 +81,7 @@ Payouts occur after the coordinated disclosure window closes. Researchers holdin
 
 - All deployed Notareum contracts on supported networks: `NotaRegistry`, `VerificationEngine`, `ValidatorStaking`, `NOTAToken`, `veNOTA`, `FeeManager`, `SlashingManager`, `AccessManager`, `Governor`, and any `NotareumVestingVault` instances referenced in the release manifest.
 - Source in the `contracts` repository on `main` and any tagged release.
-- The TypeScript SDK (`@notareum/sdk`), Python SDK (`notareum`), and Rust SDK (`notareum-sdk`).
+- The TypeScript SDK (`@notareum/sdk`), Python SDK (`notareum`), and Rust SDK (`notareum`).
 - The reference dApp (`dapp` repository).
 - The canonical `addresses.json` distribution and its signature-verification path.
 

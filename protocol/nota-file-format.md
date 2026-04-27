@@ -162,18 +162,24 @@ print(signed.serialize())
 **Rust:**
 
 ```rust
-let nota = ntm.nota().create(CreateNotaOptions {
-    r#type: "address".into(),
+let signed = ntm.nota.create(CreateNotaOptions {
+    type_: "address".into(),
     chain_id: 1,
     chain_name: "ethereum".into(),
     identifier: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045".into(),
     name: Some("Alice Main Wallet".into()),
     alias: Some("alice.nota".into()),
-    ..Default::default()
+    ..CreateNotaOptions::new(
+        "address",
+        "ethereum",
+        1,
+        "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+    )
 })?
-.sign(&wallet).await?;
+.validate()?
+.sign(&private_key_hex)?;
 
-println!("{}", nota.serialize()?);
+println!("{}", signed.serialize()?);
 ```
 
 ## File size constraints

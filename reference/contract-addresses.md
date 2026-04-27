@@ -126,10 +126,20 @@ ntm = Notareum(provider=w3, contracts=addresses)
 ### Rust
 
 ```rust
-use notareum_sdk::{Notareum, addresses};
+use std::sync::Arc;
+use notareum::{Notareum, ClientConfig, ContractAddresses};
+use ethers::providers::{Http, Provider};
 
-let contracts = addresses::fetch("sepolia").await?;
-let ntm = Notareum::new_with_contracts(provider, contracts)?;
+// Fetch the published addresses for the desired network and map them onto
+// the SDK's ContractAddresses struct (helper omitted for brevity).
+let contracts: ContractAddresses = fetch_sepolia_addresses().await?;
+
+let provider = Arc::new(Provider::<Http>::try_from(rpc_url)?);
+let ntm = Notareum::new(ClientConfig {
+    provider,
+    signer: None,
+    contracts,
+})?;
 ```
 
 ### Shell
