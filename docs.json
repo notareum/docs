@@ -33,14 +33,14 @@
   "navbar": {
     "links": [
       {
-        "label": "GitHub",
-        "href": "https://github.com/notareum"
+        "label": "Go to Website",
+        "href": "https://notareum.com"
       }
     ],
     "primary": {
       "type": "button",
-      "label": "Quick Start",
-      "href": "/introduction/quickstart"
+      "label": "Go to dApp",
+      "href": "https://app.notareum.com"
     }
   },
   "navigation": {
@@ -195,7 +195,9 @@
   "footer": {
     "socials": {
       "github": "https://github.com/notareum",
-      "x": "https://x.com/notareum"
+      "x": "https://x.com/notareumnota",
+      "linkedin": "https://linkedin.com/company/notareum",
+      "telegram": "https://t.me/notareum"
     }
   }
 }
