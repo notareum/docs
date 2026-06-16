@@ -47,6 +47,8 @@
     "groups": [
       {
         "group": "Getting Started",
+        "icon": "rocket",
+        "iconType": "duotone",
         "pages": [
           "introduction",
           "getting-started/what-is-notareum",
@@ -57,6 +59,8 @@
       },
       {
         "group": "Protocol",
+        "icon": "layer-group",
+        "iconType": "duotone",
         "pages": [
           "protocol/overview",
           "protocol/nota-file-format",
@@ -73,6 +77,8 @@
       },
       {
         "group": "Token",
+        "icon": "coins",
+        "iconType": "duotone",
         "pages": [
           "token/nota-token",
           "token/tokenomics",
@@ -82,6 +88,8 @@
       },
       {
         "group": "SDKs",
+        "icon": "code",
+        "iconType": "duotone",
         "pages": [
           "sdks/overview",
           {
@@ -118,6 +126,8 @@
       },
       {
         "group": "Guides",
+        "icon": "compass",
+        "iconType": "duotone",
         "pages": [
           "guides/your-first-nota-file",
           "guides/registering-a-resource",
@@ -129,6 +139,8 @@
       },
       {
         "group": "Use Cases",
+        "icon": "lightbulb",
+        "iconType": "duotone",
         "pages": [
           "use-cases/wallet-address-sharing",
           "use-cases/payment-requests",
@@ -141,6 +153,8 @@
       },
       {
         "group": "Smart Contracts",
+        "icon": "file-contract",
+        "iconType": "duotone",
         "pages": [
           "smart-contracts/overview",
           "smart-contracts/nota-registry",
@@ -155,6 +169,8 @@
       },
       {
         "group": "Reference",
+        "icon": "book",
+        "iconType": "duotone",
         "pages": [
           "reference/glossary",
           "reference/error-codes",
@@ -165,6 +181,8 @@
       },
       {
         "group": "Resources",
+        "icon": "box-archive",
+        "iconType": "duotone",
         "pages": [
           "resources/whitepaper",
           "resources/brand-assets",
