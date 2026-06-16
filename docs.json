@@ -40,11 +40,11 @@
       {
         "group": "Getting Started",
         "pages": [
-          "README",
-          "introduction/what-is-notareum",
-          "introduction/why-notareum",
-          "introduction/the-trust-layer",
-          "introduction/quickstart"
+          "introduction",
+          "getting-started/what-is-notareum",
+          "getting-started/why-notareum",
+          "getting-started/the-trust-layer",
+          "getting-started/quickstart"
         ]
       },
       {
