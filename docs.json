@@ -10,11 +10,19 @@
   },
   "appearance": {
     "default": "light",
-    "strict": true
+    "strict": false
+  },
+  "icons": {
+    "library": "fontawesome"
+  },
+  "styling": {
+    "codeblocks": "system"
   },
   "background": {
+    "decoration": "gradient",
     "color": {
-      "light": "#FFFFFF"
+      "light": "#FFFFFF",
+      "dark": "#0D1117"
     }
   },
   "favicon": "/favicon.png",
