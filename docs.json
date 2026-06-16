@@ -1,0 +1,175 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Notareum Docs",
+  "description": "The Trust Layer for Web3. Open protocol for verified blockchain resource sharing.",
+  "colors": {
+    "primary": "#346DDB",
+    "light": "#6C9DF7",
+    "dark": "#0D55DB"
+  },
+  "appearance": {
+    "default": "light",
+    "strict": true
+  },
+  "background": {
+    "color": {
+      "light": "#FFFFFF"
+    }
+  },
+  "favicon": "/favicon.png",
+  "logo": {
+    "light": "/logo/light.png",
+    "dark": "/logo/dark.png"
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/notareum"
+      }
+    ],
+    "primary": {
+      "type": "button",
+      "label": "Quick Start",
+      "href": "/introduction/quickstart"
+    }
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Getting Started",
+        "pages": [
+          "README",
+          "introduction/what-is-notareum",
+          "introduction/why-notareum",
+          "introduction/the-trust-layer",
+          "introduction/quickstart"
+        ]
+      },
+      {
+        "group": "Protocol",
+        "pages": [
+          "protocol/overview",
+          "protocol/nota-file-format",
+          "protocol/resource-registry",
+          "protocol/verification-engine",
+          "protocol/validator-network",
+          "protocol/staking-and-tiers",
+          "protocol/slashing",
+          "protocol/dispute-resolution",
+          "protocol/fee-model",
+          "protocol/governance",
+          "protocol/security"
+        ]
+      },
+      {
+        "group": "Token",
+        "pages": [
+          "token/nota-token",
+          "token/tokenomics",
+          "token/venota",
+          "token/distribution"
+        ]
+      },
+      {
+        "group": "SDKs",
+        "pages": [
+          "sdks/overview",
+          {
+            "group": "TypeScript",
+            "pages": [
+              "sdks/typescript/getting-started",
+              "sdks/typescript/nota-files",
+              "sdks/typescript/registry",
+              "sdks/typescript/verification",
+              "sdks/typescript/staking",
+              "sdks/typescript/governance",
+              "sdks/typescript/api-reference"
+            ]
+          },
+          {
+            "group": "Python",
+            "pages": [
+              "sdks/python/getting-started",
+              "sdks/python/nota-files",
+              "sdks/python/registry",
+              "sdks/python/api-reference"
+            ]
+          },
+          {
+            "group": "Rust",
+            "pages": [
+              "sdks/rust/getting-started",
+              "sdks/rust/nota-files",
+              "sdks/rust/registry",
+              "sdks/rust/api-reference"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "Guides",
+        "pages": [
+          "guides/your-first-nota-file",
+          "guides/registering-a-resource",
+          "guides/requesting-verification",
+          "guides/becoming-a-validator",
+          "guides/participating-in-governance",
+          "guides/integrating-notareum"
+        ]
+      },
+      {
+        "group": "Use Cases",
+        "pages": [
+          "use-cases/wallet-address-sharing",
+          "use-cases/payment-requests",
+          "use-cases/smart-contract-verification",
+          "use-cases/nft-provenance",
+          "use-cases/exchange-deposits",
+          "use-cases/institutional-treasuries",
+          "use-cases/cross-chain-identity"
+        ]
+      },
+      {
+        "group": "Smart Contracts",
+        "pages": [
+          "smart-contracts/overview",
+          "smart-contracts/nota-registry",
+          "smart-contracts/verification-engine",
+          "smart-contracts/validator-staking",
+          "smart-contracts/nota-token",
+          "smart-contracts/venota",
+          "smart-contracts/fee-manager",
+          "smart-contracts/slashing-manager",
+          "smart-contracts/access-manager"
+        ]
+      },
+      {
+        "group": "Reference",
+        "pages": [
+          "reference/glossary",
+          "reference/error-codes",
+          "reference/contract-addresses",
+          "reference/faqs",
+          "reference/changelog"
+        ]
+      },
+      {
+        "group": "Resources",
+        "pages": [
+          "resources/whitepaper",
+          "resources/brand-assets",
+          "resources/community",
+          "resources/security-disclosure"
+        ]
+      }
+    ]
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/notareum",
+      "x": "https://x.com/notareum"
+    }
+  }
+}
