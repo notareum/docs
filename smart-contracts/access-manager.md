@@ -71,7 +71,7 @@ uint64 public constant ROLE_OPERATOR            = 6;
 
 The denylist has two pairs of functions because the access manager assigns one role per function: the arbitrator can add an entry as the outcome of an upheld content report, and only the protocol admin can remove one.
 
-> **Specified, not yet implemented.** The table is the specified mapping. The current code differs in four places. `setConformanceGate` is assigned to `ROLE_PROTOCOL_ADMIN`. `setRequestTimeout`, `resolveReport`, and `dismissReport` do not exist yet, so they have no mapping. And `collectFee` and `distributeFees` on the fee manager are mapped to `ROLE_OPERATOR` but do not carry the `restricted` modifier, so the mapping is not enforced.
+> **Specified, not yet implemented.** The table is the specified mapping. The current code differs in two ways. `setConformanceGate` is assigned to `ROLE_PROTOCOL_ADMIN`. And `setRequestTimeout`, `resolveReport`, and `dismissReport` do not exist yet, so they have no mapping.
 
 ## Configuring permissions
 

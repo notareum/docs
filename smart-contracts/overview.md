@@ -192,8 +192,7 @@ These pages follow the specification and mark each difference where it occurs. T
 - **Signature size.** The gate does not cap a signature at 4,096 bytes.
 - **Gate replacement role.** `setConformanceGate` answers to `ROLE_PROTOCOL_ADMIN`. The dedicated `ROLE_GATE_ADMIN` with its 7-day execution delay does not exist.
 - **Content reports.** `NotareumSlashingManager` handles disputes against validators only. `reportNota` and its resolution functions are not implemented, so nothing moves a file to `DISPUTED` yet.
-- **Mint fee accounting.** `NotareumFeeManager.FeeType` has no `MINT` member, and fees that reach the fee manager by plain transfer are not added to the balance it distributes.
-- **Fee manager access.** `collectFee` and `distributeFees` are specified as `ROLE_OPERATOR` functions but do not carry the `restricted` modifier.
+- **Mint fee accounting.** `NotareumFeeManager.FeeType` has no `MINT` member, and the registry sends mint and alias fees to its fee collector by plain transfer. If the collector is the fee manager, those fees are not added to the balance it distributes.
 - **Dispute subject.** `reportValidator` names its `bytes32` argument `resourceId` where the specification says `notaId`.
 
 ## Local development
