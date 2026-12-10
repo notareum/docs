@@ -142,7 +142,7 @@ Do not use Teal 500 for body copy on Off White. Use Slate 950 or Slate 700 for b
 
 ### Not acceptable
 
-- "Notareum Premium by <Your Company>" (combines the name to suggest an official tier).
+- "Notareum Premium by Your Company" (combines the name to suggest an official tier).
 - Embedding the logo inside a product icon.
 - Using the palette in a competitor's marketing context.
 

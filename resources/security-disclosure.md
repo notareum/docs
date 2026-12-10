@@ -79,7 +79,7 @@ Payouts occur after the coordinated disclosure window closes. Researchers holdin
 
 ### In scope
 
-- All deployed Notareum contracts on supported networks: `NotaRegistry`, `VerificationEngine`, `ValidatorStaking`, `NOTAToken`, `veNOTA`, `FeeManager`, `SlashingManager`, `AccessManager`, `Governor`, and any `NotareumVestingVault` instances referenced in the release manifest.
+- All deployed Notareum contracts on supported networks: `NotaRegistry`, `ConformanceGate`, `VerificationEngine`, `ValidatorStaking`, `NOTAToken`, `veNOTA`, `FeeManager`, `SlashingManager`, `AccessManager`, `Governor`, and any `NotareumVestingVault` instances referenced in the release manifest.
 - Source in the `contracts` repository on `main` and any tagged release.
 - The TypeScript SDK (`@notareum/sdk`), Python SDK (`notareum`), and Rust SDK (`notareum`).
 - The reference dApp (`dapp` repository).
@@ -133,7 +133,7 @@ A few classes of report we commonly receive but do not treat as vulnerabilities:
 
 - "The contract is upgradeable." UUPS upgradeability is an intentional design, gated by timelocked governance.
 - "Validators can collude." Collusion is an explicit threat model; the protocol addresses it via slashing, stake requirements, and economic cost analysis. Reports must show an attack cheaper than the modeled cost bound.
-- "A user can create a misleading `.nota`." Issuer misrepresentation is covered by verification levels and revocation; this is the protocol's normal operating model.
+- "A user can mint a misleading `.nota` file." Anyone can mint a file about any resource, and the Conformance Gate does not decide whether content is true. This is the protocol's normal operating model: a registered file is not a verified one, readers must show the two differently, and misleading files are handled by social verification and content reports. A way to make a reader present a registered file as verified, or to get content past the gate that its rules should refuse, is a vulnerability.
 - "Gas costs are high on L1." Out of scope.
 
 ## Related pages

@@ -2,6 +2,8 @@
 
 The Notareum Protocol whitepaper is the canonical long-form reference for the protocol's design rationale, cryptographic model, economic analysis, and roadmap. It is MIT-licensed alongside the rest of the project and built from LaTeX source at `github.com/notareum/whitepaper`.
 
+> **The whitepaper predates protocol v1.1.** It describes the v1.0 design, in which a `.nota` file is a signed JSON document that is registered and then verified. In the v1.1 draft a file is a binary container created by minting it, every file is registered from the moment it exists, and validator consensus is the optional second stage called social verification. The section summaries below describe the whitepaper as published. For the current draft, read the [Protocol Overview](../protocol/overview.md) and the [v1.1 specification](https://github.com/notareum/protocol/tree/main/v1.1).
+
 ## Download
 
 - **Latest PDF:** https://github.com/notareum/whitepaper/releases/latest/download/notareum-whitepaper.pdf
