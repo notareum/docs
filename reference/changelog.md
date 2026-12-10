@@ -1,45 +1,128 @@
 # Changelog
 
-All notable changes to the Notareum protocol specification, smart contracts, SDKs, and dApp are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com) and the protocol follows [Semantic Versioning](https://semver.org).
+Notable changes to the Notareum protocol specification, smart contracts, SDKs, and dApp are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com). The protocol specification is versioned MAJOR.MINOR; the SDK packages follow [Semantic Versioning](https://semver.org).
 
-Sections per release cover, where relevant:
+This page summarizes the changelogs kept in the repositories themselves, which are the authoritative record: the [protocol changelog](https://github.com/notareum/protocol/blob/main/CHANGELOG.md) and the [TypeScript SDK changelog](https://github.com/notareum/notareum-ts-sdk/blob/main/CHANGELOG.md).
 
-- **Protocol** (specification)
-- **Contracts** (`github.com/notareum/contracts`)
-- **TypeScript SDK** (`@notareum/sdk`)
-- **Python SDK** (`notareum`)
-- **Rust SDK** (`notareum`)
-- **dApp** (`github.com/notareum/dapp`)
+| Component | Current version | Protocol version it implements |
+|---|---|---|
+| Protocol specification | v1.0 stable, v1.1 draft | |
+| Contracts (`github.com/notareum/contracts`) | Pre-release | v1.1 (draft) |
+| TypeScript SDK (`@notareum/sdk`) | 2.0.0 | v1.1 (draft) |
+| Python SDK (`notareum`) | 0.1.0, installed from its git repository | v1.0 |
+| Rust SDK (`notareum`) | 0.1.0, installed from its git repository | v1.0 |
 
 ## Unreleased
 
-### Protocol
-- Drafting v1.1 schema for cross-chain attestation aggregation.
-- Evaluating ZK attestation scheme for privacy-preserving verification.
+### Protocol v1.1 (draft)
+
+v1.1 is a draft and has not been released. It makes two changes to the workflow: the `.nota` file becomes a structured binary container, and a file is created by minting it through the contracts.
+
+**Compatibility.** v1.1 is not wire-compatible with v1.0. A v1.0 parser cannot read a v1.1 file, and a v1.0 JSON document is not a valid v1.1 file. Under the protocol's versioning policy a change to the `.nota` format is a MAJOR change. It is numbered 1.1 because v1.0 has only been deployed to testnet and no mainnet files exist to break; the protocol changelog says that exception should be confirmed, or the release renumbered 2.0, before v1.1 is marked stable. To migrate, a v1.0 document is imported as a draft, its fields are mapped onto the v1.1 content layer, and the issuer signs and mints it.
+
+#### Added
+
+- **Binary container format.** Magic number `89 4E 4F 54 41 0D 0A 1A 0A`, numbered typed objects (`CONT`, `META`, `SIGN`, `RCPT`, `STAT`, `XREF`), a cross-reference table and a 64-byte trailer per revision, and append-only annex revisions. Media type `application/vnd.notareum.nota`. See [.nota File Format](../protocol/nota-file-format.md).
+- **`notaId`**, the EIP-712 digest of the content layer under the registry's domain, as the identity of a file. Reader trust rules, the states a reader may present, and `nota:` reference URIs.
+- **Minting and the Conformance Gate.** The mint flow, the `mint()` and `check()` interfaces, gate rules G1 to G13, Content Safety Rules T1 to T6, an identifier grammar per resource type, the control proof (`SELF` or `CLAIMED`), reconstruction of a file from its `NotaMinted` event, relayed minting, rulesets, and the denylist. See [Minting and the Conformance Gate](../protocol/minting-and-conformance-gate.md).
+- **Registry records keyed by `notaId`**: the `headOf` and `canonicalOf` pointers, succession through `supersedes`, the `SUPERSEDED` status, expiry, and `resourceTypeIdByName`. See [Resource Registry](../protocol/resource-registry.md).
+- **Content reports** (`reportNota`, `resolveReport`, `dismissReport`) with a 1,000 NOTA bond. See [Dispute Resolution](../protocol/dispute-resolution.md).
+- **Fee type `MINT`.** See [Fee Model](../protocol/fee-model.md).
+- **Threats T7 to T11** in the security model (parser differential, conforming but malicious content, forged receipt or rogue registry, gate and denylist capture, registry spam) and a privacy section. See [Security](../protocol/security.md).
+- Two sample files and the script that generates and re-reads them.
+
+#### Changed
+
+- A `.nota` file must contain a registry receipt. Unminted content is a draft and is not a `.nota` file.
+- Verification has two stages. Registry verification is automatic for every file. Verification by the Verification Engine is the optional second stage and is named **social verification**. Its levels, quorums, fees, contract identifiers, and the `VERIFIED` status are unchanged.
+- Signing moves from EIP-191 over a string built from the `resource` object to EIP-712 over the whole content layer.
+- `UNVERIFIED` is renamed `REGISTERED`. Its value, 0, is unchanged.
+- `requestVerification`, `submitAttestation`, and `reportValidator` take a `notaId` in place of a `resourceId`.
+- A resource has at most one `VERIFIED` (canonical) file. `requestVerification` is refused while another issuer holds it.
+- An alias binds to a `(resourceId, issuer)` pair, must match `[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.nota`, and is registered at mint.
+- An `ipfs` identifier is a bare CID. The `ipfs://` prefix is no longer permitted.
+- Content schema: `resource.metadata` moves to the `META` object, `issuer.address` is renamed `issuer.account`, and every member is required.
+- The design principle "Human Readable" becomes "Inspectable". "Registered by Construction" and "Inert and Unambiguous" are added.
+
+#### Removed
+
+- `register()`, `updateResource()`, `registerAlias()`, and `proofHash`.
+- The `verification` and `signature` blocks and `issuer.verified` from the content. Status is read from the registry; snapshots of it are cached in annex objects.
+- The media type `application/vnd.notareum.nota+json`, kept only to label legacy v1.0 documents.
+
+#### Specified, not yet implemented
+
+The specification states these rules. The reference contracts do not enforce them yet.
+
+- **Request expiry.** Every social verification request has a deadline of `requestTimeout` (7 days; governance may set 1 to 30 days). After it, `submitAttestation` reverts and anyone may call `expireRequest`, which returns the file to `REGISTERED` and refunds the fee in proportion to the attestations that were not delivered.
+- **Signature size.** A signature is at most 4,096 bytes, under gate rule G2.
+- **Gate replacement role.** `setConformanceGate` moves from `ROLE_PROTOCOL_ADMIN` to a dedicated `ROLE_GATE_ADMIN` (role 7), granted with a 7-day execution delay.
+- **Content reports.** `reportNota` and its resolution functions are specified, and `NotareumSlashingManager` does not have them. The protocol changelog lists the first three items under this heading and counts content reports as added; the contracts README lists all four as not implemented.
+
+#### Parameters (draft)
+
+| Parameter | Value |
+|---|---|
+| Maximum file size | 65,536 bytes |
+| Maximum content layer | 4,096 bytes |
+| Maximum metadata | 32,768 bytes |
+| `mintFee` | 0 NOTA initially; cap 10 NOTA |
+| `MINT_WINDOW` | 24 hours |
+| `MAX_SIGNATURE_BYTES` | 4,096 |
+| Gate replacement | `ROLE_GATE_ADMIN`, 7-day execution delay |
+| `requestTimeout` | 7 days (1 to 30 days) |
+| Content report bond | 1,000 NOTA |
+
+All v1.0 parameters are unchanged.
 
 ### Contracts
-- Hardhat to Foundry migration tracking in `contracts#42`.
-- Formal verification targets for `NotaRegistry` invariants in progress.
 
-### TypeScript SDK
-- Native browser `fetchAddresses` with integrity verification.
-- Streaming attestation subscription via WebSocket providers.
+- The reference contracts follow the v1.1 draft. `NotareumNotaRegistry` mints files and keeps one record per file, keyed by `notaId`. `NotareumConformanceGate` is new. `NotareumVerificationEngine` takes requests and attestations by `notaId`.
+- The four rules under "Specified, not yet implemented" above are not enforced.
+- No deployment addresses are published. See [Contract Addresses](contract-addresses.md).
 
-### Python SDK
-- Async-first API refactor being evaluated.
-- `pandas` accessors for registry exports.
+### Python SDK and Rust SDK
 
-### Rust SDK
-- `no_std` feature flag for embedded targets under investigation.
-- WebAssembly build matrix expanding to browser runtime.
+- Both implement protocol v1.0. They cannot create or read v1.1 files and cannot call the v1.1 contracts.
+- Neither package is published to PyPI or crates.io. Both are installed from their git repositories. See [Python: Getting Started](../sdks/python/getting-started.md) and [Rust: Getting Started](../sdks/rust/getting-started.md).
 
-### dApp
-- Wallet integration rewrite on WalletConnect v2.
-- Validator dashboard for stake, tier, and slash exposure.
+## TypeScript SDK 2.0.0 – 2026-11-26
+
+The first SDK release for protocol v1.1 (draft). It is not compatible with 1.x. See [Migrating from 1.x](../sdks/typescript/migrating-from-1x.md).
+
+### Breaking changes
+
+- **Files.** A `.nota` file is a binary container, not JSON. `NotaBuilder`, `parse`, `validate`, `isValid`, and `serialize` are removed. `create()` is asynchronous, mints, and returns the file as bytes: there is no unminted `.nota` file. The v1.0 builder, parser, validator, and EIP-191 signer remain only under the legacy namespace.
+- **Registry.** `registerResource` and `revokeResource` are removed; minting is registration. `getResource` returns the v1.1 resource (type, chain, identifier, canonical file) or `null`, and `resolveAlias` returns a `notaId` instead of a `resourceId`.
+- **Verification.** Methods take a `notaId` where they took a `resourceId`, and `VerificationRequest` carries `notaId` and `requestId`.
+- **Staking.** `unstake()` and `claimStake()` are replaced by `requestUnstake(amount)` and `completeUnstake()`, and `getTierThreshold()` by `getTierMinimum()`. `ValidatorTier` (`BRONZE` to `PLATINUM`) is replaced by `StakingTier` (`BASIC` to `INSTITUTIONAL`).
+- **Governance.** `lock()` and `unlock()` are replaced by `createLock()` and `withdraw(tokenId)`. `getTotalSupply()` is replaced by `getTotalVotingPower()` and `getLockCount()`.
+- **Fees.** `getVerificationFee`, `getAliasFee`, `getDisputeBond`, `getFeeCollector`, `setVerificationFee`, and `setAliasFee` are removed from the fee client. Prices are read where they are charged: `RegistryClient.mintFee()` and `aliasFee()`, and `VerificationClient.getVerificationFee()`.
+- **Types.** `VerificationStatus`, `NotaBuilder`, `ValidatorTier`, and the v1.0 `NotaFile` types are no longer exported. Use `NotaStatus` (`REGISTERED` replaces `UNVERIFIED`, `SUPERSEDED` is new), `StakingTier`, and the v1.1 types.
+- **ABIs.** The registry ABI no longer contains `register`, `updateResource`, `registerAlias`, or `revokeResource`, and the Verification Engine ABI is keyed by `notaId`.
+
+### Added
+
+- Creating `.nota` files by minting, and verifying them on read.
+- Minting and reading v1.1 file records through the registry client.
+- Mint helpers that need no provider, for use with other wallet libraries or a relayer.
+- The state a reader may present, derived from a file and its registry record.
+- Errors for conformance failures, records that are not found, and untrusted registries, with protocol reverts decoded across contracts.
+- ABIs regenerated from the v1.1 contracts.
+
+### Fixed
+
+- The staking client calls the functions the staking contract has.
+- The governance client treats veNOTA locks as NFTs.
+- The fee client reads the fee manager's actual interface.
+
+## TypeScript SDK 1.0.0 – 2026-04-27
+
+Initial release of `@notareum/sdk`, implementing protocol v1.0.
 
 ## [1.0.0-alpha] – 2026-04
 
-Initial public alpha. Targets Ethereum Sepolia for end-to-end testing. Mainnet deployment pending external audits.
+Initial public alpha of protocol v1.0, in which a `.nota` file is a signed JSON document that is registered with `register()` and signed with EIP-191. Targets Ethereum Sepolia for end-to-end testing. This entry is kept as history; the v1.1 draft above replaces the file format and the registration flow it describes.
 
 ### Protocol
 - Published v1.0 `.nota` file format specification.
@@ -77,7 +160,7 @@ Initial public alpha. Targets Ethereum Sepolia for end-to-end testing. Mainnet d
 - 159 tests passing across unit, integration, and end-to-end suites.
 
 ### Python SDK
-- Package: `notareum`.
+- Package: `notareum`. Not published to PyPI; installed from its git repository.
 - Runtime support: Python 3.10+, type-hinted dataclasses, sync and async helpers.
 - `web3.py` integration with `eth_account` for EVM signing.
 - Ed25519 and Schnorr secp256k1 signers for Solana and Bitcoin resources.
@@ -86,7 +169,7 @@ Initial public alpha. Targets Ethereum Sepolia for end-to-end testing. Mainnet d
 - 189 tests passing across unit, integration, and protocol-round-trip suites.
 
 ### Rust SDK
-- Crate: `notareum` (single crate, published on crates.io).
+- Crate: `notareum` (single crate). Not published to crates.io; installed from its git repository.
 - Runtime support: Rust edition 2021 (stable), `tokio` async, `ethers` v2 for EVM transport and signing.
 - Strongly typed errors via `thiserror`.
 - `serde` serialization with custom canonicalization matching TS/Python outputs.
@@ -110,13 +193,14 @@ Initial public alpha. Targets Ethereum Sepolia for end-to-end testing. Mainnet d
 
 ## Versioning policy
 
-The protocol specification and SDKs share a major version. Breaking changes (schema, resource ID computation, canonical serialization, SDK entry point) increment the major version. Contract upgrades that do not change external selectors or storage layout are patch releases. Contract upgrades that change observable behavior are minor or major releases with coordinated SDK updates.
+The protocol specification is numbered MAJOR.MINOR. A MAJOR change breaks the `.nota` format, the consensus rules, or the economic parameters. A MINOR change is a backward-compatible addition. Each version of the specification is kept in its own directory and older versions are never deleted. v1.1 is numbered as a minor version although it changes the file format; the compatibility note above explains why.
 
-Pre-1.0 `alpha` and `beta` tags are used to signal non-production readiness. `1.0.0` designates the first production-ready release activated on mainnet.
+SDK packages are versioned independently of the protocol, with Semantic Versioning: a breaking change to an SDK's API is a new major version of that package. The TypeScript SDK 2.x implements protocol v1.1 (draft), and 1.x implemented v1.0.
 
 ## Related pages
 
 - [Contract Addresses](contract-addresses.md)
 - [FAQs](faqs.md)
+- [Migrating from 1.x](../sdks/typescript/migrating-from-1x.md)
 - [Smart Contracts Overview](../smart-contracts/overview.md)
 - [SDK Overview](../sdks/overview.md)

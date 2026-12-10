@@ -2,196 +2,267 @@
 
 Canonical definitions for every Notareum term. Use this page as the shared vocabulary between protocol, contracts, SDKs, and integrations. Terms are grouped alphabetically.
 
+Definitions follow protocol v1.1 (draft). Where a term changed from v1.0, the entry says so.
+
+> **Specified, not yet implemented.** Four things on this page are in the v1.1 specification but not in the reference contracts yet: content reports, request expiry, the 4,096-byte signature limit, and `ROLE_GATE_ADMIN`. Each entry that depends on one of them says so.
+
 ## A
 
 ### `.nota` file
-A signed JSON document that binds a blockchain resource (address, contract, transaction, NFT, IPFS CID) to an issuer identity. The core data structure of the protocol. Typically 1–2 KB, portable over any channel, verifiable offline once the issuer's signing key is known. See [.nota File Format](../protocol/nota-file-format.md).
+A binary container that holds a JSON content layer describing a blockchain resource, the issuer's signature over that content, and the receipt of the mint transaction that created it. Every `.nota` file has a registry record: content that has not been minted is a draft, not a `.nota` file. A typical file is 1.2 to 2 KB; the maximum is 65,536 bytes. In v1.0 a `.nota` file was a signed JSON document. See [.nota File Format](../protocol/nota-file-format.md).
 
 ### AccessManager
-The OpenZeppelin v5 contract used as the single authority for role memberships, timelocks, and proxy upgrades across all Notareum contracts. Deployed as `NotareumAccessManager`. See [AccessManager](../smart-contracts/access-manager.md).
+`NotareumAccessManager` extends OpenZeppelin's `AccessManager`. It holds the protocol's named roles and the function-level permissions of every other contract. See [AccessManager](../smart-contracts/access-manager.md).
 
 ### Alias
-A human-readable pointer to a `.nota` resource, stored in `NotaRegistry`. First-come-first-served; normalized to NFC and case-folded before hashing. An alias resolves to the underlying `resourceId`. Compatible with (but independent of) ENS names.
+A name such as `alice.nota`, bound in the registry to a `(resourceId, issuer)` pair. It is lowercase ASCII with a mandatory `.nota` suffix and must match `[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.nota`. An alias is registered by minting a file that carries it, for `aliasFee` NOTA. It is permanent and not transferable, and it resolves to that issuer's head file for the resource. Resolving an alias is not verification. In v1.0 an alias was registered with a separate call and resolved to a `resourceId`. See [Resource Registry](../protocol/resource-registry.md).
+
+### Annex
+Any revision of a `.nota` file after revision 0. An annex carries cached snapshots of registry state (`STAT` objects). It is append-only and never alters the minted body. A snapshot is a hint, not a proof: the registry is authoritative. See [.nota File Format](../protocol/nota-file-format.md).
 
 ### Attestation
-A validator's signed claim about a resource during a verification request. Encodes `approve` or `reject`, the validator's identity, the request ID, and a hash of off-chain evidence. Submitted to `VerificationEngine`.
+A vote submitted by a validator on a pending social verification request: approval (`true`) or rejection (`false`), through `submitAttestation(notaId, approved)`. Each validator votes once per request. See [Verification Engine](../protocol/verification-engine.md).
 
 ## B
 
-### Basic tier
-Entry-level validator tier. Minimum stake 10,000 NOTA, 10 attestations per day cap, 1.0× reward multiplier, 10% maximum slash rate in a 24-hour window. See [ValidatorStaking](../smart-contracts/validator-staking.md).
+### BASIC (tier)
+The lowest validator tier. Minimum stake 10,000 NOTA, up to 100 verifications per day, 25% slash rate, 1.0x reward multiplier. See [Staking and Tiers](../protocol/staking-and-tiers.md).
 
-### Bond (dispute)
-NOTA posted by a disputant when opening a dispute within the dispute window. Returned plus a share of slashed funds if the dispute succeeds; forfeit otherwise.
+### BASIC (verification level)
+The lowest level of social verification: a quorum of 3 validators, a 67% approval threshold, and a fee of 100 NOTA. See [Verification Engine](../protocol/verification-engine.md).
+
+### Bond
+NOTA posted by the reporter of a validator dispute or a content report. For a validator dispute the bond is 1,000, 5,000, or 25,000 NOTA depending on the accused validator's tier; it is returned with a reward of 10% of the slashed amount on a guilty verdict, burned on an innocent verdict, and returned on dismissal. For a content report the bond is 1,000 NOTA; it is returned if the report is upheld or dismissed and burned if it is rejected. See [Dispute Resolution](../protocol/dispute-resolution.md).
+
+### Burn rate
+The share of collected protocol fees that is permanently removed from supply. Default 10% (1000 bps), maximum 50% (5000 bps), adjustable by governance. See [Fee Model](../protocol/fee-model.md).
+
+### Byzantine fault tolerance
+The system's ability to reach a correct outcome although some validators fail or act maliciously. For `n` validators that fail independently with probability `p`, the probability that all fail is `p^n`: about `3.05e-20` for the 15-validator `INSTITUTIONAL` quorum at `p = 0.05`. See [Verification Engine](../protocol/verification-engine.md).
 
 ## C
 
-### `chainId`
-The numeric chain identifier used inside a `.nota` file. EVM chains use EIP-155 integers; Solana uses 101/102/103; Bitcoin uses 0/1; Cosmos chains hash their chain-id string to `uint256`. See [Cross-Chain Identity](../use-cases/cross-chain-identity.md).
+### Canonical file
+The file that holds a resource's canonical slot: its socially verified (`VERIFIED`), unexpired file, returned by `canonicalOf(resourceId)`. A resource has at most one. See [Resource Registry](../protocol/resource-registry.md).
 
-### `chainName`
-The human-readable lowercase slug for the chain (`ethereum`, `polygon`, `arbitrum`, `solana`). Paired with `chainId` in every `.nota` resource block.
+### Chain ID
+The EIP-155 integer that identifies an EVM-compatible network, stored in a file as `chain.chainId`. It is `0` for chains that have no EIP-155 chain ID. It is one of the three inputs of the resource ID.
 
-### Collusion slash
-Terminal slash triggered by governance-finalized evidence of coordinated validator misbehavior. Slashes 100% of stake regardless of tier. See [SlashingManager](../smart-contracts/slashing-manager.md).
+### Chain name
+The canonical lowercase name of the resource's chain (`ethereum`, `polygon`, `bitcoin`, `solana`), stored as `chain.name`. It must match `[a-z0-9-]{1,32}`.
 
-### Cooldown
-The waiting period between `unstake` and `withdrawPending`. Tier-dependent: 14 days (Basic), 21 days (Professional), 28 days (Enterprise), 42 days (Institutional). Protects the network from rapid stake rotation during disputes.
+### Conformance Gate
+The `NotareumConformanceGate` contract. Every mint passes through it. It validates the content layer on-chain: format, field limits, text safety, identifier and alias grammar, metadata binding, time window, signature, uniqueness, succession, denylist, and alias availability (rules G1 to G13). It can also be called for free as a `check()` preflight. Passing the gate means the content is well-formed, inert, and signed by its issuer. It does not mean the content is true. See [Minting and the Conformance Gate](../protocol/minting-and-conformance-gate.md) and the [ConformanceGate contract](../smart-contracts/conformance-gate.md).
+
+### Container
+The binary structure of a `.nota` file: a 16-byte header, numbered typed objects, cross-reference tables, and 64-byte trailers, arranged in revisions. See [.nota File Format](../protocol/nota-file-format.md).
+
+### Content layer
+The `CONT` object of a `.nota` file: a JSON object that states the resource, its chain, the issuer, and the validity period. It is what the issuer signs. Hashed as EIP-712 typed data, it gives the `notaId`. See [.nota File Format](../protocol/nota-file-format.md).
+
+### Content report
+A bonded challenge to a minted file, as opposed to a validator. The reporter gives a reason (`NON_CONFORMING`, `FALSE_CONTROL`, `IMPERSONATION`, or `MALICIOUS_RESOURCE`) and posts 1,000 NOTA. The file is `DISPUTED` while the report is open. If the report is upheld the file is revoked, and its resource or issuer may be added to the denylist. Content reports are specified in v1.1 and not yet implemented in the reference contracts. See [Dispute Resolution](../protocol/dispute-resolution.md).
+
+### Content Safety Rules
+The character-level rules (T1 to T6) that every string in a `.nota` file must satisfy: well-formed UTF-8, no control characters, no bidirectional controls, no invisible or formatting characters, no spaces other than U+0020, and no private-use code points or noncharacters. The gate enforces them at mint and every reader enforces them when parsing. See [Minting and the Conformance Gate](../protocol/minting-and-conformance-gate.md).
+
+### Control proof
+The gate's on-chain finding about whether the issuer controls the resource. `SELF` means the gate established it: the file describes an address, and that address signed the file. `CLAIMED` means the issuer asserts an association that nothing on-chain establishes, which is the normal state of a contract, an NFT, a transaction, or any non-EVM resource. Readers must show the two differently. See [Minting and the Conformance Gate](../protocol/minting-and-conformance-gate.md).
 
 ## D
 
-### Disputant
-The address that opens a dispute against a finalized verification request within the dispute window. Posts a bond; receives a share of slashed funds on success.
+### Daily limit
+The maximum number of attestations a validator may submit per calendar day (UTC): 100 for `BASIC`, 500 for `PROFESSIONAL`, 2,500 for `ENTERPRISE`, and unlimited for `INSTITUTIONAL`. See [Staking and Tiers](../protocol/staking-and-tiers.md).
 
-### Dispute window
-Fixed interval after finalization during which a verification outcome can be challenged. 24 hours (Basic), 48 hours (Enhanced), 72 hours (Institutional).
+### Denylist
+The registry's list of resource IDs and issuer accounts that can no longer be minted. An entry blocks future mints; it does not alter existing records. Entries are added by `ROLE_SLASHING_ARBITRATOR` or `ROLE_PROTOCOL_ADMIN` and removed only by `ROLE_PROTOCOL_ADMIN`. Every change emits an event.
 
-### Double-signing slash
-Slash applied when a validator signs conflicting attestations for the same `requestId`. Rate scales by tier up to 100% (Enterprise+). Always terminal at the higher tiers.
+### Dispute
+A formal allegation of validator misconduct, submitted to `NotareumSlashingManager` with `reportValidator(validator, notaId, evidence)` and a bond. It is resolved as guilty, innocent, or dismissed. A dispute is against a validator; a content report is against a file. See [Dispute Resolution](../protocol/dispute-resolution.md).
 
-### Downtime slash
-Automated slash triggered when a validator misses attestations across `k` consecutive epochs (default 4 weeks). Lower rate, no disputer share.
+### Dispute level
+The level that sets the bond for a validator dispute: `BASIC` (1,000 NOTA), `ENHANCED` (5,000 NOTA), or `INSTITUTIONAL` (25,000 NOTA). It is determined by the accused validator's tier.
+
+### Draft
+Content that has not been minted. A draft is not a `.nota` file, must not be saved with the `.nota` extension, and must not be distributed as one. See [Minting and the Conformance Gate](../protocol/minting-and-conformance-gate.md).
 
 ## E
 
-### Enhanced verification
-Mid-tier verification level requiring 7 validators with 75% approval, minimum validator tier Professional. Fee: 500 NOTA. Dispute window 48 hours.
+### ENHANCED (verification level)
+The middle level of social verification: a quorum of 7 validators, a 75% approval threshold, and a fee of 500 NOTA.
 
-### Enterprise tier
-Third validator tier. Minimum stake 250,000 NOTA, 200 attestations per day cap, 2.0× reward multiplier, 20% max slash rate. Eligible to attest Institutional-level requests.
+### ENTERPRISE (tier)
+The third validator tier. Minimum stake 250,000 NOTA, up to 2,500 verifications per day, 50% slash rate, 2.5x reward multiplier.
 
 ### Evidence hash
-`bytes32` hash committed on-chain in an attestation. Commits the validator to a specific off-chain evidence payload (logs, source code, audit reports) that can be disclosed in a dispute.
+The `keccak256` hash of the evidence submitted with a validator dispute or a content report. The hash is stored on-chain; the evidence itself is kept off-chain, for example on IPFS.
 
 ## F
 
-### FeeManager
-The contract that collects, splits, and routes every NOTA fee the protocol charges. Splits default to 40% treasury, 20% burn, 40% validator rewards. See [FeeManager](../smart-contracts/fee-manager.md).
-
-### Finalization
-Transition of a verification request out of `Open` into `Finalized` (approved or rejected). Triggered by anyone after quorum or on deadline. Allocates attestation rewards.
+### Fee Manager
+The `NotareumFeeManager` contract. It collects protocol fees and splits them between a burn, the treasury, and validator rewards. The defaults are 10% burn, 20% treasury, and 70% validators. See [FeeManager](../smart-contracts/fee-manager.md).
 
 ## G
 
-### Governance proposal
-A veNOTA-weighted vote through `Governor`. Proposals can schedule operations in `AccessManager` (role grants, parameter updates, upgrades). See [AccessManager](../smart-contracts/access-manager.md).
+### Global Identity Registry
+The on-chain `NotareumNotaRegistry`: one record per minted file, plus the canonical file and alias for each resource. It is the authoritative source for the status of a file. See [Resource Registry](../protocol/resource-registry.md).
 
 ## H
 
 ### HD derivation
-Hierarchical-deterministic key derivation used by exchanges to generate per-user deposit addresses. Notareum wraps the resulting address in a signed `.nota` without altering the underlying custody model.
+Hierarchical-deterministic key derivation, used by exchanges to generate a deposit address per user. Each derived address is an ordinary resource and can be described by its own minted `.nota` file; the custody model does not change.
+
+### Head
+An issuer's current open file for a resource, returned by `headOf(resourceId, issuer)`. An issuer has at most one per resource. A successor must name the head in `supersedes`. See [Resource Registry](../protocol/resource-registry.md).
 
 ## I
 
 ### Identifier
-The chain-specific string identifying the resource inside a `.nota` file. Examples: an Ethereum address (`0xabc...`), an NFT composite (`0xNft:7`), an IPFS CID (`bafy...`), a transaction hash (`0x...`).
+The string that identifies the resource inside a file, stored as `resource.identifier`. Its grammar depends on the type: an EIP-55 checksummed address for `address` and `contract`, a 32-byte lowercase hex hash for `transaction`, an address, `/`, and a decimal token ID for `nft`, a bare CID for `ipfs`, and a URI for `metadata`. Each resource has exactly one valid spelling, so it has exactly one resource ID.
 
-### Institutional tier
-Top validator tier. Minimum stake 1,000,000 NOTA, unlimited daily attestations, 2.5× reward multiplier, 25% max slash rate. Required to attest Institutional-level requests.
+### INSTITUTIONAL (tier)
+The highest validator tier. Minimum stake 1,000,000 NOTA, no daily limit, 75% slash rate, 4.0x reward multiplier.
 
-### Institutional verification
-Highest verification level: 15 validators, 75% approval, minimum validator tier Enterprise. Fee: 2,500 NOTA. Dispute window 72 hours.
+### INSTITUTIONAL (verification level)
+The highest level of social verification: a quorum of 15 validators, a 75% approval threshold, and a fee of 2,000 NOTA.
 
 ### Issuer
-The identity that signs a `.nota` file. Can be an individual, organization, or DID-anchored entity. Issuers can register `.nota` files of type `"issuer"` to establish their identity once, then reference it from every resource they sign.
-
-### Issuer DID
-W3C Decentralized Identifier resolving to a document that lists the keys authorized to sign on behalf of the issuer and the chains they are valid for. Supports multi-chain identity binding.
+The account that signs a file's content and owns its registry record. It is named by `issuer.account`, is established by the signature and never by who submits the transaction, and is fixed at mint. An issuer's display name (`issuer.name`) is a claim, not an identity. In v1.0 the field was `issuer.address`, and a file could carry a self-asserted `issuer.verified` flag, which v1.1 removes.
 
 ## L
 
 ### Lock (veNOTA)
-An amount of NOTA committed to `veNOTA` for a duration up to 4 years. Produces a decaying veNOTA balance used for governance weight and reward boosts. Non-transferable, no early withdrawal.
+An amount of NOTA committed to `NotareumVeNOTA` for a duration between 91 days and 1,461 days (4 years). Each lock is an ERC-721 position whose voting power decays linearly to zero at expiry. The NOTA cannot be withdrawn before the lock expires.
 
 ## M
 
-### Missed attestation
-Slash reason applied when a validator is assigned to (or elects into) a verification request and fails to submit an attestation before the deadline. Low-rate slash, treasury/burn only.
+### Metadata
+The optional `META` object of a `.nota` file: a canonical JSON object of type-specific data, at most 32,768 bytes, bound to the content by `metadataHash`. In v1.0 it was the `resource.metadata` member of the JSON document.
+
+### Mint
+The transaction that creates a `.nota` file: `mint(nota, metadata, signature)` on the registry. It passes the content through the Conformance Gate and writes the registry record, with status `REGISTERED`. Minting replaces v1.0's separate `register()` call: there is no unregistered `.nota` file. See [Minting and the Conformance Gate](../protocol/minting-and-conformance-gate.md).
 
 ## N
 
 ### NOTA
-The ERC-20 utility and governance token of the protocol. Pays fees, collateralizes validator stakes, and when locked produces veNOTA. Max supply 1,000,000,000.
+The ERC-20 utility and governance token of the protocol. It pays fees, collateralizes validator stakes, is posted as dispute and report bonds, and when locked produces veNOTA voting power. Initial supply 1,000,000,000.
+
+### `notaId`
+The `bytes32` identity of a minted file: the EIP-712 digest of its content layer under the registry's domain (name `Notareum`, version `1.1`, the registry's chain ID and address). The issuer's signature is over the `notaId`. It identifies a file, where the resource ID identifies the resource the file describes. See [.nota File Format](../protocol/nota-file-format.md).
 
 ### NotaRegistry
-The contract that stores every registered resource, aliases, revocation flags, and verification level pointers. The on-chain source of truth for resource state. See [NotaRegistry](../smart-contracts/nota-registry.md).
+The `NotareumNotaRegistry` contract. It mints files and keeps one record per file, keyed by `notaId`. It tracks succession, the canonical file of each resource, aliases, expiry, and the denylist. See [NotaRegistry](../smart-contracts/nota-registry.md).
 
 ## P
 
-### Professional tier
-Second validator tier. Minimum stake 50,000 NOTA, 50 attestations per day cap, 1.5× reward multiplier, 15% max slash rate. Eligible to attest Enhanced-level requests.
+### PROFESSIONAL (tier)
+The second validator tier. Minimum stake 50,000 NOTA, up to 500 verifications per day, 35% slash rate, 1.5x reward multiplier.
 
 ## Q
 
 ### Quorum
-The validator count and approval ratio required to finalize a verification request at a given level: (3, 67%), (7, 75%), (15, 75%) for Basic / Enhanced / Institutional respectively. See [VerificationEngine](../smart-contracts/verification-engine.md).
+The number of attestations a social verification request needs before it can resolve: 3 for `BASIC`, 7 for `ENHANCED`, 15 for `INSTITUTIONAL`. See [VerificationEngine](../smart-contracts/verification-engine.md).
 
 ## R
 
+### Receipt
+The `RCPT` object of a `.nota` file. It names the registry, the `notaId`, the resource ID, the ruleset, and the control proof, and locates the mint transaction. It is a locator, not a proof: a receipt can be fabricated, so a reader confirms the record on-chain before presenting a file as registered. See [.nota File Format](../protocol/nota-file-format.md).
+
+### Registered
+The status of a file that has been minted and not socially verified. It means the file passed the Conformance Gate: the content is well-formed, inert, and signed by its issuer. It does not mean the content is true, and a registered file is not a verified one. `REGISTERED` replaces v1.0's `UNVERIFIED` and keeps its value (0). See [Resource Registry](../protocol/resource-registry.md).
+
+### Registry verification
+Confirmation that a file is a genuine minted file: its content passed the Conformance Gate at mint, and anyone can read its record from the registry. It is automatic for every file and costs a reader one read call. It is distinct from social verification. See [.nota File Format](../protocol/nota-file-format.md).
+
 ### Resource
-Any blockchain artifact that can be bound in a `.nota` file: address, contract, transaction, NFT collection, NFT token, IPFS CID, attestation.
+A blockchain entity that one or more `.nota` files describe: an address, a transaction, a contract, an IPFS CID, an NFT, or metadata.
 
 ### Resource ID
-`bytes32` deterministic identifier computed as `keccak256(abi.encodePacked(uint8(type), uint256(chainId), bytes(identifier)))`. Identical across all SDKs and contracts.
+The deterministic `bytes32` identifier of a resource, computed as `keccak256(abi.encodePacked(uint8(resourceType), uint256(chainId), bytes(identifier)))`. It is identical across SDKs and contracts and unchanged from v1.0. It identifies a resource, where `notaId` identifies a file: several files can describe one resource.
 
 ### Resource type
-Enumerated value distinguishing address, contract, transaction, NFT collection, NFT, IPFS CID, and attestation.
+One of six built-in categories: `address` (0), `transaction` (1), `contract` (2), `ipfs` (3), `nft` (4), `metadata` (5). Governance can add types. The content layer names its type as a lowercase string.
+
+### Revision
+A run of objects in a `.nota` file that ends in a cross-reference table and a trailer. Revision 0 is the minted body and is immutable; later revisions are annexes.
 
 ### Revocation
-State transition marking a resource untrusted. Triggered by the resource owner via `NotaRegistry.revokeResource`. Irreversible at the record level; a new resource with a different identifier can be registered separately.
+The terminal transition of a file to `REVOKED`. The issuer can revoke their own file with `revoke(notaId)` while it is `REGISTERED` or `VERIFIED`; an upheld content report also revokes a file. A revoked record stays in the registry permanently: revocation marks a record, it does not erase it.
+
+### Ruleset
+The version number of the Conformance Gate rules a file passed at mint. It is stored in the registry record and in the file's receipt. The current ruleset is 1.
 
 ## S
 
 ### Signature
-ECDSA (secp256k1) or Ed25519 signature covering the canonical serialization of a `.nota` file. EVM resources use secp256k1; Solana uses Ed25519; Bitcoin Schnorr resources use BIP-340.
+The `SIGN` object of a `.nota` file. For an externally owned account it is a 65-byte ECDSA (secp256k1) signature over the `notaId`, made as an EIP-712 typed-data signature; for a contract account on the registry chain it is an ERC-1271 signature. The signer must equal `issuer.account`. v1.0 signed an EIP-191 message built from part of the file; v1.1 signs the whole content layer.
 
 ### Slashing
-Governance-defined reduction of a validator's bonded stake. Triggered by dispute outcomes, downtime, or collusion evidence. See [SlashingManager](../smart-contracts/slashing-manager.md).
+The reduction of a validator's staked NOTA as the penalty of a guilty verdict in a dispute. The rate depends on the validator's tier: 25% for `BASIC`, 35% for `PROFESSIONAL`, 50% for `ENTERPRISE`, 75% for `INSTITUTIONAL`. Slashed tokens are burned. See [Slashing](../protocol/slashing.md).
+
+### Social verification
+Verification of a minted file by the Verification Engine: independent staked validators check the file and reach a quorum. It is optional, and it is what v1.0 called simply verification. Its outcome is the status `VERIFIED`. See [Verification Engine](../protocol/verification-engine.md).
+
+### Socially verified
+The state of a file that has completed social verification. Its registry status is `VERIFIED`, at the level of the request that verified it.
 
 ### Staking
-The act of bonding NOTA in `ValidatorStaking` to participate as a validator. Gates attestation rights, determines tier, and exposes the stake to slashing.
+Bonding NOTA in `NotareumValidatorStaking` to act as a validator. The stake gates attestation rights, determines the tier, and is exposed to slashing. See [Staking and Tiers](../protocol/staking-and-tiers.md).
+
+### Succession
+Replacing a minted file by minting a new one whose `supersedes` names it. Content is immutable once minted, so succession is the only way to change a name, a description, or any other part of a file. See [Resource Registry](../protocol/resource-registry.md).
 
 ## T
 
+### Threshold
+The minimum share of approvals among the attestations cast for a request to resolve as verified: 67% (6700 bps) for `BASIC`, 75% (7500 bps) for `ENHANCED` and `INSTITUTIONAL`.
+
 ### Tier
-A validator classification derived from bonded stake (Basic, Professional, Enterprise, Institutional). Determines daily attestation cap, reward multiplier, max slash rate, and which verification levels the validator can serve.
+A validator classification (`BASIC`, `PROFESSIONAL`, `ENTERPRISE`, `INSTITUTIONAL`) assigned automatically from staked NOTA. It determines the daily limit, the slash rate, and the reward multiplier.
 
 ### Travel Rule
-FATF Recommendation 16 requiring originator and beneficiary data for covered VASP transfers. Notareum's payment request `.nota` carries a structured `travelRule` block to satisfy the rule natively.
+FATF Recommendation 16, which requires originator and beneficiary information to accompany covered transfers between virtual asset service providers. Everything in a minted `.nota` file is public and permanent, so Travel Rule data must not be placed in one; it is exchanged out of band.
 
 ### Treasury
-The governance-controlled address that receives the treasury share of every fee and a share of slashed funds. Destination is governance-set via `FeeManager.setTreasury`.
+The governance-controlled address that receives the treasury share of collected fees: 20% by default. The address is set with `NotareumFeeManager.setTreasury`.
 
 ## U
 
+### Unbonding period
+The mandatory 14 days between `requestUnstake` and `completeUnstake`. It stops a validator from exiting immediately after misbehaving.
+
 ### UTI (Universal Transfer Interface)
-The broader design concept behind Notareum: a single, chain-agnostic file format and identity layer for exchanging blockchain resources across wallets, exchanges, and dapps without centralized intermediaries.
+The design concept behind Notareum: a standard for sharing and verifying blockchain resources as portable, cryptographically signed, registry-backed files, on any chain.
 
 ## V
 
 ### Validator
-A staked NOTA holder registered in `ValidatorStaking` who submits attestations on verification requests. Organized into four tiers.
+An account with at least 10,000 NOTA staked in `NotareumValidatorStaking`, eligible to submit attestations on social verification requests. Validators are organized into four tiers.
 
-### Verification engine
-The contract that drives the attestation lifecycle: opening requests, admitting attestations, finalizing on quorum, and coordinating with `SlashingManager` on disputes. See [VerificationEngine](../smart-contracts/verification-engine.md).
+### Verification Engine
+The `NotareumVerificationEngine` contract, which performs social verification: it manages the lifecycle of a request, collects attestations, applies the quorum rules, and updates the file's status in the registry. See [VerificationEngine](../smart-contracts/verification-engine.md).
 
 ### Verification level
-Enumerated trust tier assigned to a resource after finalization: Unverified, Basic, Enhanced, Institutional.
+The level of social verification applied to a file: `BASIC`, `ENHANCED`, or `INSTITUTIONAL`. It determines the quorum, the approval threshold, and the fee. A file's level is fixed by the request that verified it.
+
+### Verification status
+The registry state of a file: `REGISTERED`, `PENDING`, `VERIFIED`, `DISPUTED`, `REVOKED`, or `SUPERSEDED`. `REGISTERED` replaces v1.0's `UNVERIFIED`, and `SUPERSEDED` is new in v1.1. Expiry is not a status: a file whose `expiresAt` has passed keeps its status and is treated as not live.
 
 ### veNOTA
-Vote-escrowed NOTA. Produced by locking NOTA in `NotareumVeNOTA` for up to 4 years. Balance decays linearly to zero over the lock duration. Non-transferable. Used for governance weight and validator reward boosts. See [veNOTA](../smart-contracts/venota.md).
+Vote-escrowed NOTA. Each lock in `NotareumVeNOTA` is an ERC-721 position holding NOTA for 91 days to 4 years. Its voting power is `amount * timeRemaining * 10 / 1461 days`: 10 times the locked amount at the maximum lock, decaying linearly to zero at expiry. See [veNOTA](../smart-contracts/venota.md).
 
 ### Vote-escrow
-The economic mechanism of temporarily locking a token to receive a time-weighted governance asset. Popularized by Curve's veCRV; Notareum's variant applies it to `$NOTA`.
+The mechanism of locking a token for a period to receive time-weighted governance power. Popularized by Curve's veCRV; Notareum applies it to NOTA.
 
 ## W
 
-### Wrong attestation
-Slash reason applied when a validator's attestation matches the side later disproven in a dispute. Rate scales by tier (2% → 8%). 50% share goes to the disputer.
+### Whitepaper
+"The Notareum Protocol: A Universal Transfer Interface for Verified Blockchain Resource Sharing", the research document from which the specification is derived. It predates the v1.1 draft. See [Whitepaper](../resources/whitepaper.md).
 
 ## Related pages
 
 - [Protocol Overview](../protocol/overview.md)
+- [Minting and the Conformance Gate](../protocol/minting-and-conformance-gate.md)
 - [Smart Contracts Overview](../smart-contracts/overview.md)
 - [FAQs](faqs.md)
 - [Error Codes](error-codes.md)

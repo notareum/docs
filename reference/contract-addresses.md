@@ -1,194 +1,117 @@
 # Contract Addresses
 
-Canonical Notareum contract addresses per network. The protocol is deployed initially on Ethereum Sepolia for public testing. Mainnet deployments are pending final audits and governance activation. All addresses here are TBD until the testnet launch.
+No contract addresses are published for protocol v1.1 (draft).
 
-## Networks
+The v1.1 specification is still a draft, no audit report has been published, and the contracts repository defines no public network. There is no canonical deployment on any testnet or mainnet, so there is nothing to list here. An address you find elsewhere that claims to be the Notareum registry is not one this documentation vouches for.
 
-| Network | Status | ChainId |
-|---|---|---:|
-| Ethereum Sepolia | TBD, pending testnet launch | 11155111 |
-| Ethereum Mainnet | Pending audits | 1 |
-| Polygon Mainnet | Under evaluation | 137 |
-| Arbitrum One | Under evaluation | 42161 |
-| Base | Under evaluation | 8453 |
-| Optimism | Under evaluation | 10 |
+This page will list addresses once a deployment is announced. Until then you can run the whole protocol on a local node.
 
-## Ethereum Sepolia (testnet)
+## Why the registry address matters
 
-### Core contracts
+Addresses are not only configuration in v1.1. A file's identity depends on them.
 
-| Contract | Address |
+- A `notaId` is the EIP-712 digest of a file's content under the registry's domain: name `Notareum`, version `1.1`, the chain ID, and the registry's address. The same content minted on a different registry has a different `notaId`.
+- Every `.nota` file carries a receipt that names the registry that minted it. A reader must check that registry against its own pinned list before it queries anything. A reader must not trust a registry merely because a file names it, since anyone can deploy a contract that reports every file as verified.
+
+When addresses are published, pin them in your application. Do not take a registry address from a file, a link, or a message.
+
+## The contracts of a deployment
+
+A deployment consists of nine contracts:
+
+| Contract | SDK configuration key |
 |---|---|
-| `NotareumAccessManager` | TBD, pending testnet launch |
-| `NotareumNotaRegistry` | TBD, pending testnet launch |
-| `NotareumVerificationEngine` | TBD, pending testnet launch |
-| `NotareumValidatorStaking` | TBD, pending testnet launch |
+| `NotareumAccessManager` | `accessManager` |
+| `NotareumNOTAToken` | `notaToken` |
+| `NotareumVeNOTA` | `veNota` |
+| `NotareumValidatorStaking` | `validatorStaking` |
+| `NotareumNotaRegistry` | `notaRegistry` |
+| `NotareumConformanceGate` | `conformanceGate` (optional) |
+| `NotareumFeeManager` | `feeManager` |
+| `NotareumSlashingManager` | `slashingManager` |
+| `NotareumVerificationEngine` | `verificationEngine` |
 
-### Token contracts
+The gate's address is optional in the SDK because the registry names its current gate. Asking the registry stays correct after the gate is replaced.
 
-| Contract | Address |
-|---|---|
-| `NotareumNOTAToken` | TBD, pending testnet launch |
-| `NotareumVeNOTA` | TBD, pending testnet launch |
+## Getting addresses on a local node
 
-### Access and governance contracts
-
-| Contract | Address |
-|---|---|
-| `NotareumAccessManager` | TBD, pending testnet launch |
-| `NotareumGovernor` | TBD, pending testnet launch |
-| `NotareumFeeManager` | TBD, pending testnet launch |
-| `NotareumSlashingManager` | TBD, pending testnet launch |
-| Treasury multisig | TBD, pending testnet launch |
-| Validator reward pool | TBD, pending testnet launch |
-
-### Block explorer
-
-Once deployed, each contract is verified on Etherscan-compatible explorers:
-
-- `https://sepolia.etherscan.io/address/<contract>`
-- `https://sepolia.blockscout.com/address/<contract>`
-
-## Ethereum Mainnet
-
-All addresses: **TBD, pending audits and governance activation.** Mainnet deployment requires:
-
-1. Completed external audit with published report.
-2. Successful testnet operation for the governance-set minimum observation window.
-3. Passing governance proposal to schedule mainnet deployment.
-
-## Canonical address source
-
-Every SDK resolves addresses from a canonical `addresses.json` file served from the protocol GitHub release artifacts. This prevents hardcoded addresses from drifting in integrations.
-
-### File location
-
-```
-https://raw.githubusercontent.com/notareum/contracts/main/deployments/<network>/addresses.json
-```
-
-Example network folders:
-
-- `deployments/sepolia/addresses.json`
-- `deployments/mainnet/addresses.json`
-
-Each release also attaches the `addresses.json` set for every supported network as a GitHub release asset.
-
-### File shape
-
-```json
-{
-  "chainId": 11155111,
-  "network": "sepolia",
-  "deployedAt": "2026-04-15T00:00:00Z",
-  "version": "1.0.0-alpha",
-  "contracts": {
-    "NotareumAccessManager": "0x0000...0000",
-    "NotareumNotaRegistry": "0x0000...0000",
-    "NotareumVerificationEngine": "0x0000...0000",
-    "NotareumValidatorStaking": "0x0000...0000",
-    "NotareumNOTAToken": "0x0000...0000",
-    "NotareumVeNOTA": "0x0000...0000",
-    "NotareumFeeManager": "0x0000...0000",
-    "NotareumSlashingManager": "0x0000...0000",
-    "NotareumGovernor": "0x0000...0000"
-  },
-  "subgraph": {
-    "endpoint": "https://api.thegraph.com/subgraphs/name/notareum/sepolia"
-  }
-}
-```
-
-Fields are stable across versions. New entries are additive.
-
-## Fetching programmatically
-
-### TypeScript
-
-```typescript
-import { Notareum, fetchAddresses } from "@notareum/sdk";
-
-const addresses = await fetchAddresses({ network: "sepolia" });
-const ntm = Notareum({ provider, contracts: addresses });
-```
-
-`fetchAddresses` fetches `addresses.json` with integrity checks (SHA-256 matching the latest release manifest). In production, pin to a specific release tag to avoid surprises.
-
-### Python
-
-```python
-from notareum import Notareum, fetch_addresses
-
-addresses = fetch_addresses(network="sepolia")
-ntm = Notareum(provider=w3, contracts=addresses)
-```
-
-### Rust
-
-```rust
-use std::sync::Arc;
-use notareum::{Notareum, ClientConfig, ContractAddresses};
-use ethers::providers::{Http, Provider};
-
-// Fetch the published addresses for the desired network and map them onto
-// the SDK's ContractAddresses struct (helper omitted for brevity).
-let contracts: ContractAddresses = fetch_sepolia_addresses().await?;
-
-let provider = Arc::new(Provider::<Http>::try_from(rpc_url)?);
-let ntm = Notareum::new(ClientConfig {
-    provider,
-    signer: None,
-    contracts,
-})?;
-```
-
-### Shell
+Clone the contracts repository, start a Hardhat node, and run the deployment script against it. Node.js 18 or newer is required.
 
 ```bash
-curl -s https://raw.githubusercontent.com/notareum/contracts/main/deployments/sepolia/addresses.json \
-  | jq .contracts
+git clone https://github.com/notareum/contracts.git
+cd contracts
+npm install
 ```
 
-## Pinning to a release
+```bash
+npx hardhat node
+```
 
-To make integrations reproducible, pin the address set to a specific release tag:
+In a second terminal:
+
+```bash
+npx hardhat run scripts/deploy-all.ts --network localhost
+```
+
+The script deploys all nine contracts in dependency order and prints every address in a summary when it finishes. Copy them from that output. The addresses belong to your local node only.
+
+Two things the script leaves undone, both of which matter before the deployment does anything useful:
+
+- **It grants no roles.** Until the VerificationEngine holds `ROLE_OPERATOR`, `requestVerification` reverts. The SlashingManager needs `ROLE_SLASHING_ARBITRATOR` before a guilty verdict can slash a stake. Grant them from the Hardhat console:
+
+  ```js
+  // npx hardhat console --network localhost
+  const am = await ethers.getContractAt("NotareumAccessManager", "<access manager address>");
+  await am.grantRole(6, "<verification engine address>", 0); // ROLE_OPERATOR
+  await am.grantRole(3, "<slashing manager address>", 0);    // ROLE_SLASHING_ARBITRATOR
+  ```
+
+- **The deployer is the fee collector and the treasury.** Change both before using a deployment for anything real.
+
+The Hardhat network starts at a fixed date, set by `initialDate` in `hardhat.config.ts`, so its clock does not match the wall clock.
+
+## Using the addresses in the SDK
+
+Pass the addresses to the client yourself. The SDK does not fetch or bundle any.
 
 ```typescript
-const addresses = await fetchAddresses({
-  network: "sepolia",
-  release: "v1.0.0-alpha.3",
+import { ethers } from "ethers";
+import { Notareum } from "@notareum/sdk";
+
+const provider = new ethers.JsonRpcProvider("http://127.0.0.1:8545");
+
+const ntm = Notareum({
+  provider,
+  contracts: {
+    accessManager:      process.env.ACCESS_MANAGER!,
+    notaToken:          process.env.NOTA_TOKEN!,
+    veNota:             process.env.VE_NOTA!,
+    validatorStaking:   process.env.VALIDATOR_STAKING!,
+    notaRegistry:       process.env.NOTA_REGISTRY!,
+    verificationEngine: process.env.VERIFICATION_ENGINE!,
+    slashingManager:    process.env.SLASHING_MANAGER!,
+    feeManager:         process.env.FEE_MANAGER!,
+    // conformanceGate is optional: the registry names its current gate.
+  },
 });
 ```
 
-This reads the artifact attached to the release (immutable) rather than the mutable `main` branch. Recommended for production.
+The configured registry is the one deployment the client trusts when it reads a file. To accept files minted on further registries, list them in `trustedRegistries`. A file that names any other registry is refused with `UntrustedRegistryError`.
 
-## Migration policy
+The Python and Rust SDKs implement protocol v1.0 and cannot be pointed at a v1.1 deployment.
 
-If an address changes (e.g., a proxy is migrated to a new deployment), the release notes include:
+## Other networks
 
-1. The old and new addresses.
-2. The migration window during which both are live.
-3. The deprecation date of the old address.
-4. Integration steps required to cut over.
+`hardhat.config.ts` defines only the `hardhat` and `localhost` networks. To deploy anywhere else you add a network entry of your own. A deployment you make this way is yours: it has its own registry address, so its files have their own `notaId` values and are not recognized by any other deployment.
 
-SDKs surface an `addressDeprecated` warning when the configured address is no longer current per the latest `addresses.json`.
+## If a registry is ever migrated
 
-## Integrity
-
-The `addresses.json` file is signed by the governance multisig. The SDK's `fetchAddresses` verifies the signature against the known protocol public key before returning the parsed content.
-
-```typescript
-await fetchAddresses({
-  network: "sepolia",
-  verifySignature: true, // default true
-});
-```
-
-Disabling signature verification is permitted for local testing but flagged in logs.
+The contracts are not upgradeable. A `notaId` is bound to the registry's address, so moving the registry to a new address changes the identity of every file. The specification requires any registry migration to carry forward a mapping from old to new `notaId` and to be treated as a major protocol version.
 
 ## Related pages
 
 - [Smart Contracts Overview](../smart-contracts/overview.md)
+- [NotaRegistry](../smart-contracts/nota-registry.md)
 - [Error Codes](error-codes.md)
 - [SDK Overview](../sdks/overview.md)
 - [Changelog](changelog.md)

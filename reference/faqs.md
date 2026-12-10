@@ -2,140 +2,206 @@
 
 Frequently asked questions about the Notareum protocol, token, validator economics, and integration patterns. Each answer links to the canonical doc for further reading.
 
+Answers describe protocol v1.1 (draft). No contract addresses are published yet.
+
 ## Protocol basics
 
 ### What is a `.nota` file?
 
-A `.nota` file is a signed JSON document that binds a blockchain resource (wallet address, smart contract, transaction hash, NFT, IPFS CID) to an issuer identity. It carries chain context, optional verification level, and a cryptographic signature. Wallets, exchanges, and dapps parse it, verify the signature, and cross-reference `NotaRegistry` before acting. See [.nota File Format](../protocol/nota-file-format.md).
+A `.nota` file is a portable container for a blockchain resource: a wallet address, a smart contract, a transaction, an NFT, or an IPFS CID. It is a binary file with a JSON content layer inside it. The content states the resource, its chain, and the issuer; the file also carries the issuer's signature over that content and the receipt of the transaction that created it.
+
+A file exists only once its content has been minted through the registry, so every `.nota` file has an on-chain record that anyone can check. See [.nota File Format](../protocol/nota-file-format.md).
+
+### What is minting?
+
+Minting is how a `.nota` file is created. The issuer composes the content, signs it as EIP-712 typed data, and the signed content is sent to `mint()` on the registry. The registry passes it through the Conformance Gate, a contract that accepts the content only if it is well-formed, free of unsafe characters, and signed by the issuer it names. If the gate accepts, the registry writes the record and the file can be written. If it refuses, no file exists.
+
+Until it is minted, content is a draft. A draft is not a `.nota` file and must not be saved or shared as one. See [Minting and the Conformance Gate](../protocol/minting-and-conformance-gate.md).
+
+### What is the difference between a registered file and a verified one?
+
+Every minted file is **registered**. That is registry verification, and it is automatic: the content passed the gate, and anyone can confirm the record with one read call. It tells you the file is well-formed and that the issuer named in it signed it. It does not tell you the content is true. Anyone can mint a file about any resource.
+
+A file is **verified** only after social verification: the issuer, or anyone willing to pay the fee, submits the file to the Verification Engine, and a quorum of staked validators checks that the resource exists, that the issuer controls it, that the name does not impersonate anyone, and that the resource is not known to be malicious. Its status is then `VERIFIED`.
+
+A registered file is not a verified one. Wallets and other readers must show the two differently, and must not describe a registered file as verified or safe. See [Verification Engine](../protocol/verification-engine.md).
+
+### Why can't I edit a `.nota` file?
+
+The content is immutable once minted: the file's identity, its `notaId`, is a hash of the content, and the issuer's signature covers all of it. To change a name, a description, or anything else, the issuer mints a successor whose `supersedes` field names the current file. The registry tracks the chain of versions, and an alias follows the issuer to the new file.
+
+A registered predecessor becomes `SUPERSEDED` at once. A verified predecessor stays `VERIFIED` until the successor is itself verified, so correcting a description does not cost the resource its verified file. See [Resource Registry](../protocol/resource-registry.md).
+
+### What in a `.nota` file is public?
+
+Everything. Minting publishes the full content and metadata on-chain, in calldata and event logs, permanently. Revocation marks a record; it does not erase it. Do not put personal data, secrets, or anything you may need to retract in a file. See [Security](../protocol/security.md).
 
 ### Is Notareum just ENS?
 
-No. ENS resolves names to addresses on Ethereum. Notareum does more, across chains:
+No. ENS resolves names to addresses on Ethereum. Notareum differs in four ways:
 
-1. Chain-agnostic: every major chain (EVM, Solana, Bitcoin, Cosmos) is first-class.
-2. Carries issuer identity, not just an address.
-3. Has a validator-driven verification layer with configurable trust levels.
-4. Supports resource types beyond addresses: contracts, transactions, NFTs, CIDs.
-5. Maintains protocol-level revocation with economic consequences.
+1. It is chain-agnostic: a file names its chain, and EVM and non-EVM chains are both supported.
+2. A file describes more than an address: contracts, transactions, NFTs, and IPFS CIDs are resource types too.
+3. Every file is signed by its issuer and admitted by an on-chain gate, and the registry records whether the issuer's control of the resource was established on-chain (`SELF`) or only asserted (`CLAIMED`).
+4. Staked validators can verify a file, and a file can be revoked.
 
-Notareum and ENS coexist. You can use your ENS name as a Notareum alias and inherit ENS UX while gaining the full trust model. See [Wallet Address Sharing](../use-cases/wallet-address-sharing.md).
+Notareum has its own aliases, such as `alice.nota`. An alias must end in `.nota`, so an ENS name cannot be used as one, though a file's metadata can record an ENS name. See [Wallet Address Sharing](../use-cases/wallet-address-sharing.md).
 
 ### Which chains does Notareum support?
 
-The protocol is chain-agnostic. The file format carries chain context in every record. Current first-class support: Ethereum and every EIP-155 EVM chain (Polygon, Arbitrum, Optimism, Base, BNB, Avalanche), plus Solana, Bitcoin, and Cosmos SDK chains. New chains are added by extending the `chainId` / `chainName` registry without protocol changes. See [Cross-Chain Identity](../use-cases/cross-chain-identity.md).
+The format is chain-agnostic. A file names its chain with `chain.name` and `chain.chainId`, where the chain ID is the EIP-155 ID for an EVM chain and `0` for a chain that has none, such as Bitcoin or Solana.
+
+What the gate can check differs by chain. For EVM resources it checks the identifier in full, including the EIP-55 checksum. For chains without an EIP-155 chain ID it checks only the character set; whether the string is a valid address on that chain is checked by the SDK before signing and by validators during social verification. The control proof can be `SELF` only for an EVM address that signed its own file. Every other resource is `CLAIMED` until validators have verified it. See [Cross-Chain Identity](../use-cases/cross-chain-identity.md).
 
 ### Why does the protocol need a token?
 
-The `$NOTA` token serves three concrete functions:
+The `$NOTA` token has three functions:
 
-1. **Fee payment.** Every on-chain write (register, verify, dispute) pays a NOTA fee that routes to treasury, burn, and validator rewards.
-2. **Validator collateral.** Validators stake NOTA; the stake is at risk via slashing if they misbehave. Economic stake is what makes validator attestations meaningful.
-3. **Governance.** veNOTA (vote-escrowed NOTA) holders vote on protocol parameters, upgrades, and treasury use.
+1. **Fee payment.** Social verification and alias registration are paid in NOTA, and governance may set a mint fee. Collected fees are split between a burn, the treasury, and validator rewards.
+2. **Validator collateral.** Validators stake NOTA, and the stake is slashed if they are found to have approved a file they should not have. The stake is what makes an attestation costly to give falsely.
+3. **Governance.** NOTA locked as veNOTA carries voting power.
 
-A tokenless protocol would have no way to make attestations costly to buy or misbehavior costly to commit. See the [Token Economics overview](../token/overview.md).
+See [$NOTA Token](../token/nota-token.md).
 
 ### How is the protocol decentralized?
 
-Four independent layers of decentralization:
+In some respects it is, and in others it is not yet:
 
-1. **Validator set.** Permissionless entry: any address that stakes 10,000 NOTA becomes an active validator. Tier progression is stake-driven, not gate-kept.
-2. **Governance.** Every parameter change, upgrade, and role grant passes through veNOTA voting plus an `AccessManager` timelock. No individual entity can unilaterally alter the protocol.
-3. **Off-chain identity.** Issuers control their own keys and DIDs. The protocol records attestations but does not issue identities.
-4. **Open source.** MIT-licensed contracts, SDKs, and dApp. Anyone can run their own indexer, validator, or alternative frontend.
+1. **Minting is open.** Anyone can mint a file. The rules are public and a contract applies them identically to every issuer.
+2. **The validator set is permissionless.** Any account that stakes 10,000 NOTA is a validator, and tiers follow from stake.
+3. **Administration starts centralized.** In the first phase of the governance roadmap a foundation multisig holds the administrative roles, and veNOTA votes are for signalling. Later phases move parameter changes to on-chain votes. Dispute arbitration is likewise held by a single role, intended for a multisig, as a bootstrapping compromise.
+4. **The code is open source.** The specification, contracts, and SDKs are MIT-licensed.
+
+Whoever controls the denylist and gate replacement can stop a resource or an issuer from minting. The protocol does not claim to be censorship-resistant at the mint boundary; it makes every such action a public event. See [Governance](../protocol/governance.md).
 
 ### What is the verification quorum?
 
-Quorum is the validator count and approval ratio required for a verification request to finalize as approved:
+The quorum is the number of validator attestations a social verification request needs, and the threshold is the share of them that must approve:
 
-| Level | Validators | Approval |
-|---|---:|---:|
-| Basic | 3 | 67% |
-| Enhanced | 7 | 75% |
-| Institutional | 15 | 75% |
+| Level | Validators | Approval | Fee |
+|---|---:|---:|---:|
+| Basic | 3 | 67% | 100 NOTA |
+| Enhanced | 7 | 75% | 500 NOTA |
+| Institutional | 15 | 75% | 2,000 NOTA |
 
-Higher levels cost more and take longer but give consumers stronger trust signals. See [VerificationEngine](../smart-contracts/verification-engine.md).
+See [VerificationEngine](../smart-contracts/verification-engine.md).
+
+## Versions and SDKs
+
+### Is protocol v1.1 final?
+
+No. v1.1 is a draft. The reference contracts and the TypeScript SDK 2.x implement the draft, and a few rules written after that implementation are specified but not enforced yet: request expiry for social verification, the 4,096-byte limit on a signature, the dedicated role for replacing the Conformance Gate, and content reports. See the [Changelog](changelog.md).
+
+### Which SDKs support v1.1?
+
+Only the TypeScript SDK, from version 2.0.0. The Python and Rust SDKs implement protocol v1.0: they cannot create or read v1.1 files and cannot call the v1.1 contracts. See the [SDK Overview](../sdks/overview.md).
+
+### I have a v1.0 `.nota` file. Is it still valid?
+
+No. A v1.0 file is a JSON document, and a v1.1 reader does not accept it as a `.nota` file. It must never be shown as registered or verified on the strength of the `verification` block inside it, which its author could write freely.
+
+It can be migrated. The TypeScript SDK imports a v1.0 document as a draft, mapping its fields onto the v1.1 content; the issuer then signs the draft and mints it. See [Migrating from 1.x](../sdks/typescript/migrating-from-1x.md).
 
 ## Costs and gas
 
-### What does it cost to register a `.nota`?
+### What does it cost to create a `.nota` file?
 
-On Ethereum Sepolia testnet: a few cents equivalent in ETH plus the protocol fee (10 NOTA default). On mainnet, gas costs depend on L1 conditions. Projected cost on Ethereum mainnet at 30 gwei and $2,500 ETH: approximately $11 for registration and $45–$140 for a full verification cycle at Enhanced level. Cheap to free on L2s. See [NotaRegistry gas notes](../smart-contracts/nota-registry.md).
+Minting is a transaction, so it always costs gas on the registry chain. On top of gas:
+
+- `mintFee` is 0 NOTA initially. Governance may raise it, up to a hard cap of 10 NOTA.
+- `aliasFee` is charged when the mint registers a new alias. Its amount is set by governance.
+- Social verification is optional and costs 100, 500, or 2,000 NOTA depending on the level.
+
+The account that submits the mint pays the gas and the fees, and it need not be the issuer. A wallet or integrator can relay a mint so that creating a file costs the issuer nothing. See [Fee Model](../protocol/fee-model.md).
 
 ### Are fees paid in NOTA or in gas?
 
-Both. Gas is the standard EVM transaction fee paid in the chain's native asset (ETH, MATIC, etc.). Protocol fees are paid in NOTA via ERC-20 allowance. Permit (EIP-2612) is supported to combine approval and fee payment in one transaction.
+Both. Gas is the transaction fee of the registry chain, paid in its native asset. Protocol fees are paid in NOTA through an ERC-20 allowance: approve the registry for mint and alias fees, and the Verification Engine for verification fees, before sending the transaction.
 
-### Do I need NOTA to consume `.nota` files?
+### Do I need NOTA to read a `.nota` file?
 
-No. Consuming a `.nota` (parsing, validating, verifying signatures, reading the registry) requires zero NOTA. Only resource owners who register or request verification, and validators who stake, need NOTA. Wallets integrate Notareum for free.
+No. Parsing a file, checking its signature, and confirming its record on the registry need no NOTA and no transaction, only a read call. NOTA is needed to register an alias, to request social verification, to stake as a validator, and to post a bond.
 
 ## Revocation and lifecycle
 
 ### How does revocation work?
 
-The resource owner calls `NotaRegistry.revokeResource(resourceId, reason)`. The record is flagged `isRevoked = true` and emits `ResourceRevoked`. Consumers checking `getResource` see the flag and MUST treat the resource as untrusted. Revocation is cheap (~50k gas) and immediate. See [NotaRegistry](../smart-contracts/nota-registry.md).
+The issuer calls `revoke(notaId)` on the registry. The file's status becomes `REVOKED`, which is terminal, and if the file was canonical for its resource the canonical pointer is cleared. Readers show a prominent warning on a revoked file and do not offer it as a transaction destination.
 
-### Can a revoked resource be un-revoked?
+An issuer can revoke a file that is `REGISTERED` or `VERIFIED`. A file that is `PENDING` or `DISPUTED` cannot be revoked until that process ends. See [NotaRegistry](../smart-contracts/nota-registry.md).
 
-No. Revocation is terminal for that specific `resourceId`. The owner can register a new resource with a different identifier (a new address, a new contract, a new tokenId), which computes a new ID and starts fresh. This keeps the revocation signal unambiguous for consumers.
+A file can also be revoked against its issuer's will, when a content report against it is upheld.
 
-### What happens to validator attestations when a resource is revoked?
+> **Specified, not yet implemented.** Content reports are part of the v1.1 specification. The reference `NotareumSlashingManager` handles disputes against validators only.
 
-Attestations persist in the event log as historical record, but the registry's verification level field is implicitly meaningless once revoked: consumers check `isRevoked` first. Validators are not penalized for attesting resources that are later revoked by the owner.
+### Can a revoked file be un-revoked?
+
+No. Revocation is terminal for that `notaId`, and the record stays in the registry permanently. The issuer can mint a new file for the same resource, which is a new record with its own `notaId` and starts at `REGISTERED`.
+
+### What happens to validator attestations when a file is revoked?
+
+They stay in the event log as history. When an issuer revokes their own file, nobody is penalized. When a verified file is revoked because a content report was upheld, the upheld report is evidence: anyone may then open a dispute against each validator who approved the file.
+
+### Does a file expire?
+
+Only if its issuer set `expiresAt`. Expiry is not a status. An expired file keeps its status, but it is no longer live: it cannot be submitted for verification, it cannot be canonical, and readers warn on it.
 
 ## Validator economics
 
 ### How do validators earn rewards?
 
-Two streams:
+Two ways:
 
-1. **Per-attestation reward** when a request they attested to finalizes. The reward is a share of the verification fee paid by the requester, allocated pro rata by tier multiplier.
-2. **Baseline staking yield** distributed from the treasury validator-incentive allocation, proportional to bonded stake and time.
+1. **Verification fees.** When a request is approved, its full fee is divided equally among the validators who approved it.
+2. **Distributed fees.** Fees that reach the `NotareumFeeManager`, such as the half of a rejected request's fee that is not refunded, are split between a burn (10% by default), the treasury (20%), and validators (70%). A validator claims their share with `claimReward()`.
 
-Both accrue off-book and are claimed via `ValidatorStaking.claimRewards`. See [ValidatorStaking](../smart-contracts/validator-staking.md).
+See [Fee Model](../protocol/fee-model.md) and [Staking and Tiers](../protocol/staking-and-tiers.md).
 
 ### What happens if a validator goes offline?
 
-After 4 consecutive epochs (default 4 weeks) of missed attestations, any watcher can call `SlashingManager.reportDowntime(validator)`. The validator is slashed at a low rate (0.25%–1% depending on tier) and may be frozen temporarily. Extended outages compound.
+Nothing is slashed for inactivity. Slashing follows only from a guilty verdict in a dispute. A validator who does not attest earns nothing, and a request that never reaches quorum is meant to expire after `requestTimeout` (7 days by default), with the requester refunded in proportion to the attestations that were not delivered.
+
+> **Specified, not yet implemented.** Request expiry (`expireRequest`, `requestTimeout`) is in the v1.1 specification. In the reference `NotareumVerificationEngine` a request has no deadline.
 
 ### Can a validator exit the network?
 
-Yes. Call `unstake(amount)` to move bonded stake to cooldown, wait the tier's cooldown period (14–42 days), then `withdrawPending()`. During cooldown, the stake is still slashable. This design prevents validators from escaping accountability by exiting mid-dispute.
+Yes. Call `requestUnstake(amount)`, wait the 14-day unbonding period, then call `completeUnstake()`. The stake leaves `stakedAmount` when the request is made, so the validator's tier is recalculated immediately. Tokens already in the unbonding queue are not slashable in this version, which the specification records as a known limitation. See [ValidatorStaking](../smart-contracts/validator-staking.md).
 
 ## Governance
 
 ### Who controls protocol parameters?
 
-Nobody unilaterally. All parameter changes (fee tables, slashing rates, tier minima, role grants, upgrades) go through a `Governor` vote weighted by veNOTA balances, then a delay-gated execution via `AccessManager`. Default delays range from 24 hours (unpause) to 14 days (rate changes, upgrades). See [AccessManager](../smart-contracts/access-manager.md).
+Privileged functions are restricted to named roles in `NotareumAccessManager`. `ROLE_PROTOCOL_ADMIN` sets fees, limits, resource types, and the burn and treasury rates; `ROLE_SLASHING_ARBITRATOR` resolves disputes; `ROLE_PAUSER` can pause contracts. In the first phase of the roadmap these roles are held by a foundation multisig; later phases put parameter changes behind veNOTA votes.
+
+Some values cannot be changed by any role because they are contract constants: the quorums, thresholds, and fees of the three verification levels, and the 10 NOTA cap on the mint fee.
+
+Replacing the Conformance Gate changes what content can exist, so the specification gives it a role of its own, `ROLE_GATE_ADMIN`, with a 7-day execution delay.
+
+> **Specified, not yet implemented.** In the reference contracts `setConformanceGate` answers to `ROLE_PROTOCOL_ADMIN`; `ROLE_GATE_ADMIN` and its delay do not exist yet.
+
+See [Governance](../protocol/governance.md) and [AccessManager](../smart-contracts/access-manager.md).
 
 ### How do I vote?
 
 1. Hold NOTA.
-2. Call `veNOTA.createLock(amount, unlockTime)` to lock NOTA for up to 4 years.
-3. Your veNOTA balance (with linear time-decay) is your voting weight.
-4. Cast votes on active proposals through the `Governor` contract.
+2. Call `createLock(amount, duration)` on `NotareumVeNOTA` to lock it for between 91 days and 1,461 days (4 years). Each lock is an NFT.
+3. The lock's voting power is highest when it is created and decays linearly to zero at expiry. A longer lock gives more.
 
-See [veNOTA](../smart-contracts/venota.md).
+In the first phase of the governance roadmap, veNOTA votes are signalling votes and are not binding. See [veNOTA](../smart-contracts/venota.md) and [Participating in Governance](../guides/participating-in-governance.md).
 
 ### When will mainnet launch?
 
-The public timeline targets mainnet activation after:
-
-1. Completion of external audits (in progress).
-2. Demonstrated stable testnet operation across the governance-set observation window.
-3. A successful governance proposal to schedule mainnet deployment.
-
-See the [Changelog](changelog.md) for the current release status.
+No date is published. Protocol v1.1 is still a draft, and the specification sets requirements that must be met before a mainnet deployment, among them three independent audits, formal verification of the core contracts, a published conformance test suite for the file format, and a bug bounty that has run on testnet for at least 30 days. See [Security](../protocol/security.md) and the [Changelog](changelog.md).
 
 ## Licensing and usage
 
 ### What is the license?
 
-The protocol specification, all smart contracts, all three SDKs, the dApp, and the whitepaper are MIT-licensed. The code is free to fork, modify, and deploy for any purpose including commercial. See the `LICENSE` file in each repository.
+The protocol specification, the smart contracts, the SDKs, the dApp, and the whitepaper are MIT-licensed. The code is free to fork, modify, and deploy for any purpose including commercial. See the `LICENSE` file in each repository.
 
 ### Can I fork the protocol?
 
-Yes. The MIT license permits full forks. Anyone can deploy their own Notareum instance; what makes the canonical instance valuable is the network of validators, issuers, and consumers anchored to it. Forks without that network effect carry less trust but are free to exist.
+Yes. The MIT license permits full forks. Anyone can deploy their own instance. A file is bound to the registry that minted it, and a reader trusts only the registries on its own pinned list, so files from a fork are not accepted by readers of the canonical deployment.
 
 ### Can I use `.nota` files in my closed-source product?
 
@@ -149,36 +215,36 @@ The protocol name and logo (see [Brand Assets](../resources/brand-assets.md)) ar
 
 ### How do wallets integrate Notareum?
 
-Minimum viable integration:
+A wallet is a reader. The minimum integration:
 
-1. Detect `.nota` input (file upload, QR scan, deep link).
-2. Parse and validate with the SDK.
-3. Render issuer identity, verification level, and any warnings on the send-confirm screen.
-4. Block the transaction if signature fails, resource is revoked, or level is below a user-set policy.
+1. Detect a `.nota` file (upload, QR code, or a `nota:` reference).
+2. Verify it with the SDK. `ntm.nota.verify(bytes)` parses the file strictly, recomputes its identifiers, checks the signature, checks that the file names a registry the wallet trusts, and confirms the record on-chain.
+3. Show the state that was established and nothing stronger: not confirmed, registered, socially verified, or a warning. Show `SELF` and `CLAIMED` control differently.
+4. Do not offer a file as a transaction destination when its state is a warning (disputed, revoked, superseded, or expired) unless the user explicitly overrides.
 
-Typical wallet integration is a few hundred lines of code. See [Wallet Address Sharing](../use-cases/wallet-address-sharing.md) and [Your First .nota File](../guides/your-first-nota-file.md).
+See [Integrating Notareum](../guides/integrating-notareum.md) and [Wallet Address Sharing](../use-cases/wallet-address-sharing.md).
 
 ### How do exchanges integrate Notareum?
 
-Exchanges issue signed `.nota` files for deposit addresses and accept them for withdrawal allowlists. A single institutional issuer registration covers all downstream addresses. See [Exchange Deposits](../use-cases/exchange-deposits.md).
+An exchange mints a file for an address it wants customers to rely on and requests social verification for it. A customer's wallet verifies the file before sending. Minting publishes the content permanently, so a file must not carry customer data. See [Exchange Deposits](../use-cases/exchange-deposits.md).
 
 ### Can I use Notareum without the on-chain registry?
 
-Partially. Off-chain signature verification works without touching the chain; a `.nota` from a key you already trust can be validated fully offline. On-chain features (verification level, aliases, protocol-level revocation) require the registry. Most integrations use both.
+Not to create a file: minting is the only way a file comes into existence. For reading, the offline checks (strict parse, recomputed identifiers, signature, pinned registry) show that a file is well-formed and signed by its issuer. They do not show that it was minted, because a receipt can be fabricated. Until the registry has been consulted a reader must present the file as "Not confirmed".
 
 ### Is there a hosted service I can call?
 
-The protocol itself is on-chain and stateless. Third-party providers run hosted `addresses.json` mirrors, subgraph endpoints, and RPC. The dApp is also hostable; running your own is supported and encouraged for high-assurance integrations.
+The protocol is a set of contracts, and reading from it needs only an RPC endpoint for the registry chain. A file can also be shared by reference and rebuilt from its mint event, so a lost file can be recovered from the chain. The reference dApp is linked from the top of this site.
 
 ## Security and audits
 
 ### Has the protocol been audited?
 
-Audits are in progress; completed reports will be published at `github.com/notareum/audits`. Mainnet activation requires at least one completed external audit.
+No audit report has been published. The specification requires three independent audits before any mainnet deployment. See [Security](../protocol/security.md).
 
 ### How do I report a vulnerability?
 
-Email `security@notareum.org` with details. Do not open public issues for security-relevant findings. See the [Security Disclosure policy](../resources/security-disclosure.md) for the full process, PGP key, and bug bounty tiers.
+Follow the [Security Disclosure policy](../resources/security-disclosure.md). Do not open a public issue for a security finding.
 
 ## Related pages
 
