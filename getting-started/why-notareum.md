@@ -1,6 +1,6 @@
 # Why Notareum
 
-Blockchain addresses are broken as a user experience. Every day, people send funds to wrong addresses, lose assets to phishing, and fall for clipboard hijacking attacks. Partial fixes exist (ENS, QR codes, WalletConnect, chain-specific name services) but none of them solve the general problem: every resource you share on every chain should arrive at its destination with a verifiable, self-describing, cryptographically signed identity.
+Blockchain addresses are broken as a user experience. Every day, people send funds to wrong addresses, lose assets to phishing, and fall for clipboard hijacking attacks. Partial fixes exist (ENS, QR codes, WalletConnect, chain-specific name services) but none of them solve the general problem: every resource you share on every chain should arrive at its destination as a self-describing, signed file with a public record that the recipient can check.
 
 ## The three failures of copy-paste
 
@@ -19,7 +19,7 @@ flowchart TD
 
 The legacy flow fails in three distinct ways. **Input errors** happen when users type or paste incorrectly, or when malware substitutes the clipboard contents. **Semantic poverty** means hexadecimal strings carry no context, so users cannot tell a treasury address from a phishing address. **Missing trust anchors** mean there is no standard way for a recipient to confirm an address really belongs to the claimed sender.
 
-A quick scan of the actual impact: billions of dollars in permanent loss per year, a significant share of which comes from address substitution and phishing. None of the existing partial solutions address the full problem.
+Every one of these failures is irreversible: a transfer to the wrong address cannot be recalled. None of the existing partial solutions address the full problem.
 
 ## Where existing solutions fall short
 
@@ -35,13 +35,20 @@ A quick scan of the actual impact: billions of dollars in permanent loss per yea
 
 A Universal Transfer Interface (UTI) is a single standard that works across all of these concerns at once. The `.nota` file is the concrete instance of this interface. A single file carries:
 
-* the raw resource (address, hash, CID, token, DID)
+* the raw resource (address, hash, CID, token, URI)
 * the chain context (chain name, chain ID, network)
-* human-readable metadata (name, alias, description, type-specific fields)
-* a cryptographic signature proving the issuer owns the resource
-* optional on-chain verification status
+* human-readable information (name, alias, description, type-specific metadata)
+* the issuer's signature over the whole content
+* the receipt of the mint transaction that put the file on the registry
 
-Every wallet, exchange, and dapp that integrates Notareum gets this for free across every supported chain. Users stop copy-pasting raw hex. Phishers lose their primary attack surface. Institutions gain a verifiable trust layer without surrendering control to a centralized identity provider.
+Under protocol v1.1 (draft) a file is created by minting it, so every `.nota` file has a registry record that anyone can read. What the record says matters:
+
+* Every file is **registered**: it passed the on-chain Conformance Gate, which checks that the content is well formed, inert, and signed by its issuer.
+* A file can additionally be **socially verified**: a quorum of staked validators has checked that the resource exists, that the issuer controls it, and that it is not an impersonation or a known scam.
+
+The signature proves who issued the file. It does not, by itself, prove that the issuer controls the resource. The registry records that separately as the file's control proof: `SELF` when the gate could establish control on-chain (an address minted by its own key), and `CLAIMED` in every other case.
+
+Every wallet, exchange, and dapp that integrates Notareum reads the same file and the same record across every supported chain. Users stop copy-pasting raw hex. Institutions gain a way to publish their addresses that does not depend on a centralized identity provider.
 
 ## The trust reduction in numbers
 
@@ -51,17 +58,25 @@ The protocol uses a simple model for error probability. Let `P_input` be the pro
 P_err_legacy = P_input + P_spoof
 ```
 
-With Notareum and a validator trust coefficient `V_t`, the error probability becomes:
+A `.nota` file removes `P_input`: nothing is retyped, and the container's integrity checks detect corruption. What remains is substitution, and how much of it remains depends on what the recipient's reader has established:
 
 ```
 P_err_nota = (1 - V_t) * P_spoof
 ```
 
-Input errors vanish because humans no longer type addresses. Spoofing probability is multiplied by `1 - V_t`. At `V_t = 0.98`, the protocol reduces error probability by more than 98% compared to legacy flows. The full derivation is in the [whitepaper](../resources/whitepaper.md).
+`V_t` is the trust coefficient of the file's position:
+
+| Position | What bounds `V_t` |
+|---|---|
+| Registered, control `CLAIMED` | The gate only. `V_t` is low: the file is well formed and signed, and anyone could have minted it. |
+| Registered, control `SELF` | The address in the file signed the file. Substitution requires the recipient to accept a different, equally self-signed file. |
+| Socially verified | Validator consensus. At `V_t = 0.98`, error probability drops by more than 98% relative to legacy flows. |
+
+The model is from the [whitepaper](../resources/whitepaper.md) and the protocol specification. The point of the table is that registration alone does little against substitution. The reduction comes from control proofs and social verification, and from readers that show the difference.
 
 ## Why now
 
-Crypto is entering an institutional phase. Custodians, exchanges, treasuries, and payment processors all need verifiable resource identity, not as a nice-to-have, but as a compliance and operational requirement. Consumer wallets are maturing past "paste the hex" UX. Layer 2 and multi-chain ecosystems make a chain-agnostic standard increasingly valuable. Notareum arrives at exactly the moment when the industry is ready for a dedicated trust layer.
+Crypto is entering an institutional phase. Custodians, exchanges, treasuries, and payment processors all need verifiable resource identity as an operational requirement. Consumer wallets are maturing past "paste the hex" UX. Layer 2 and multi-chain ecosystems make a chain-agnostic standard increasingly valuable. Notareum arrives at exactly the moment when the industry is ready for a dedicated trust layer.
 
 ## Related reading
 

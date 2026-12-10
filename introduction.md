@@ -4,32 +4,38 @@
 
 > Open protocol for verified blockchain resource sharing. One file format. Every chain. Cryptographically verifiable.
 
-Notareum is a Universal Transfer Interface (UTI) protocol that replaces error-prone copy-paste address sharing with verifiable `.nota` files: portable, cryptographically signed containers for any blockchain resource. A `.nota` file can represent a wallet address, smart contract, transaction hash, NFT, or IPFS content identifier. It carries chain context, verification status, and a cryptographic signature that proves the resource is exactly what it claims to be.
+Notareum is a Universal Transfer Interface (UTI) protocol that replaces error-prone copy-paste address sharing with `.nota` files: portable, signed containers for a blockchain resource. A `.nota` file can describe a wallet address, a smart contract, a transaction, an NFT, an IPFS content identifier, or a piece of structured metadata. It carries the chain the resource lives on, the issuer's signature over the whole content, and the receipt of the transaction that created it.
 
-The protocol is secured by a decentralized network of staked validators who attest to resource authenticity, governed by the `$NOTA` token and its vote-escrowed counterpart `veNOTA`. Any wallet, exchange, or on-chain application can parse a `.nota` file, verify its signature, and check validator attestations before a user commits a transaction. The result is a drop-in identity layer for every chain that works without central authorities, custodians, or trusted intermediaries.
+A `.nota` file is created by **minting** it. The mint transaction passes the content through an on-chain Conformance Gate and writes a record in the registry, so every `.nota` file is registered from the moment it exists, and anyone can confirm it with one read call. That is *registry verification*, and it is automatic. *Social verification* is the optional second stage: staked validators check the file and reach consensus on it, and a file that completes it has the status `VERIFIED`. The protocol keeps the two apart everywhere, and so do these pages: a registered file is not a verified one.
 
-Notareum is open source. The protocol specification, smart contracts, SDKs in TypeScript, Python, and Rust, and a growing library of examples are all available on GitHub. This documentation covers the full protocol, token design, developer tooling, operator guides, and integration patterns.
+The validator network is secured by the `$NOTA` token and governed through its vote-escrowed form, `veNOTA`. Notareum is open source. The protocol specification, the smart contracts, the SDKs, and a library of examples are all on GitHub. This documentation covers the protocol, the token design, developer tooling, operator guides, and integration patterns.
+
+> **Protocol version.** These pages describe protocol v1.1, which is a draft. The contracts and the TypeScript SDK 2.x implement it. The Python and Rust SDKs still implement v1.0 and cannot create or read v1.1 files yet. No contract addresses are published.
 
 ## Architecture at a glance
 
 ```mermaid
 flowchart TD
-    A[User or dapp] -->|creates| B[.nota file]
-    B -->|signed with private key| C[SDK: TS / Py / Rs]
-    C -->|register| D[NotaRegistry contract]
-    C -->|request verification| E[VerificationEngine]
-    E -->|attestations| F[Validator network]
-    F -->|quorum met| G[Verified on-chain]
-    G -->|portable proof| H[Wallet / Exchange / dapp]
-    H -->|verifies signature + status| A
+    A[Issuer] -->|compose and sign| B[Draft]
+    B -->|mint transaction| C[NotaRegistry]
+    C -->|every mint| D[Conformance Gate]
+    D -->|content conforms| E[Record: REGISTERED]
+    E -->|written from the mint event| F[.nota file]
+    E -.->|optional request| G[Verification Engine]
+    G -->|validator quorum approves| H[Record: VERIFIED]
+    F -->|sent over any channel| I[Wallet, exchange or dapp]
+    I -->|reads the record| C
 ```
+
+A draft that fails the gate never becomes a file. A file that passes is `REGISTERED` at once. Social verification is a separate, optional step, and a reader always asks the registry what a file's status is instead of believing the file.
 
 ## Quick links
 
-* [Quick Start](introduction/quickstart.md): ship your first verified `.nota` in five minutes
-* [What is Notareum](introduction/what-is-notareum.md): the core idea in plain language
+* [Quick Start](getting-started/quickstart.md): mint your first `.nota` file and read it back
+* [What is Notareum](getting-started/what-is-notareum.md): the core idea in plain language
 * [Protocol Overview](protocol/overview.md): the full architecture and layers
-* [.nota File Format](protocol/nota-file-format.md): the v1.0 JSON specification
+* [.nota File Format](protocol/nota-file-format.md): the binary container and its content layer
+* [Minting and the Conformance Gate](protocol/minting-and-conformance-gate.md): how a file comes to exist
 * [SDK Overview](sdks/overview.md): TypeScript, Python, and Rust
 * [Use Cases](use-cases/wallet-address-sharing.md): concrete examples
 * [Glossary](reference/glossary.md): every term, defined
@@ -39,7 +45,7 @@ flowchart TD
 
 * **Wallet and dapp developers** integrating verified resource sharing.
 * **Exchange and custodian teams** hardening deposit flows against phishing.
-* **Validator operators** staking NOTA to attest to resources.
+* **Validator operators** staking NOTA to attest to files.
 * **Protocol designers** studying the economic and cryptographic model.
 * **End users** who want to understand what `.nota` files are and why they matter.
 
@@ -47,20 +53,22 @@ flowchart TD
 
 | Repository | Description |
 |---|---|
-| `protocol` | Versioned protocol specification |
-| `contracts` | Solidity smart contracts |
-| `notareum-ts-sdk` | TypeScript SDK (`@notareum/sdk`) |
-| `notareum-py-sdk` | Python SDK (`notareum`) |
-| `notareum-rs-sdk` | Rust SDK |
+| `protocol` | Versioned protocol specification (v1.0, and the v1.1 draft) |
+| `contracts` | Solidity smart contracts (v1.1 draft) |
+| `core` | Reference implementation of the `.nota` format |
+| `notareum-ts-sdk` | TypeScript SDK (`@notareum/sdk`), 2.x implements v1.1 |
+| `notareum-py-sdk` | Python SDK (`notareum`), implements v1.0 |
+| `notareum-rs-sdk` | Rust SDK (`notareum`), implements v1.0 |
 | `whitepaper` | Protocol whitepaper (LaTeX) |
 | `usecases-and-examples` | Runnable examples |
 
 ## Core principles
 
 1. **Chain Agnostic.** Every major blockchain, every resource type.
-2. **Human Readable.** A `.nota` file is JSON you can read without tools.
-3. **Cryptographically Verifiable.** Every file carries a signature.
-4. **Extensible.** Schema versioning and governance-added resource types.
-5. **Lightweight.** Typical files are 1 to 2 KB, portable over any channel.
+2. **Inspectable.** The content of a file is JSON, stored uncompressed and unencrypted inside the container, so a person and a machine can both read it.
+3. **Cryptographically Verifiable.** Every file carries the issuer's signature over its entire content.
+4. **Registered by Construction.** Every file has a registry record, created by the same transaction that created the file.
+5. **Inert and Unambiguous.** A file contains no active content and has exactly one valid byte representation.
+6. **Extensible and Lightweight.** Versioned object types allow the format to grow. A typical file is under 2 KB, and any file can be shared by reference.
 
-Dive in with [What is Notareum](introduction/what-is-notareum.md), or jump straight to the [Quick Start](introduction/quickstart.md).
+Dive in with [What is Notareum](getting-started/what-is-notareum.md), or jump straight to the [Quick Start](getting-started/quickstart.md).

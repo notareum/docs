@@ -1,6 +1,16 @@
 # Quick Start
 
-This guide takes you from zero to a signed, validated `.nota` file in five minutes. We will install the TypeScript SDK, create a file describing an Ethereum wallet, sign it, and validate the round-trip. No on-chain calls are required for the first example.
+This guide takes you from an empty project to a `.nota` file you minted yourself, and then reads it back the way a recipient would. It uses the TypeScript SDK 2.x, which implements protocol v1.1 (draft).
+
+Under v1.1 a `.nota` file is created by **minting** it: a transaction that passes the content through the on-chain Conformance Gate and writes the registry record. There is no such thing as an unregistered `.nota` file, so even the first example needs a chain to talk to.
+
+## What you need
+
+- Node.js 18 or newer.
+- A deployment of the Notareum contracts and an RPC URL for the chain it is on. No contract addresses are published yet, so for now that means a deployment of your own. The [contracts repository](https://github.com/notareum/contracts) explains how to start a local Hardhat node and deploy everything to it with one script.
+- An account with gas on that chain. Minting costs gas. The protocol's own `mintFee` is 0 NOTA initially.
+
+> **Python and Rust.** The Python and Rust SDKs implement protocol v1.0. They cannot create or read v1.1 files yet, so this guide is TypeScript only. See the [SDK Overview](../sdks/overview.md).
 
 ## Install the SDK
 
@@ -8,66 +18,95 @@ This guide takes you from zero to a signed, validated `.nota` file in five minut
 npm install @notareum/sdk ethers
 ```
 
-The Python and Rust SDKs expose the same surface area. See [SDK Overview](../sdks/overview.md) for side-by-side equivalents.
+The SDK is ESM only and uses `ethers` v6.
 
-## Create and sign a .nota file
+## Configure the client
 
 ```typescript
+import { ethers } from "ethers";
 import { Notareum } from "@notareum/sdk";
-import { JsonRpcProvider, Wallet } from "ethers";
 
-const provider = new JsonRpcProvider("https://mainnet.infura.io/v3/<key>");
-const signer = new Wallet(process.env.PRIVATE_KEY!, provider);
+// The provider points at the chain the registry is deployed on.
+const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+const signer = new ethers.Wallet(process.env.PRIVATE_KEY!, provider);
 
-const ntm = Notareum({
-  provider,
-  signer,
-  contracts: {
-    notaToken: "0x0000000000000000000000000000000000000000",
-    veNota: "0x0000000000000000000000000000000000000000",
-    validatorStaking: "0x0000000000000000000000000000000000000000",
-    notaRegistry: "0x0000000000000000000000000000000000000000",
-    verificationEngine: "0x0000000000000000000000000000000000000000",
-    slashingManager: "0x0000000000000000000000000000000000000000",
-    feeManager: "0x0000000000000000000000000000000000000000",
-    accessManager: "0x0000000000000000000000000000000000000000",
-  },
+// Replace each placeholder with an address from your own deployment.
+const contracts = {
+  notaRegistry:       "0x...",
+  verificationEngine: "0x...",
+  validatorStaking:   "0x...",
+  veNota:             "0x...",
+  notaToken:          "0x...",
+  feeManager:         "0x...",
+  slashingManager:    "0x...",
+  accessManager:      "0x...",
+  // conformanceGate is optional: the registry names its current gate.
+};
+
+const ntm = Notareum({ provider, signer, contracts });
+```
+
+The later guides reuse `provider`, `signer`, `contracts`, and `ntm` from this block.
+
+## Create a .nota file
+
+`ntm.nota.create()` runs the whole mint flow in one call: it composes the content, runs a free preflight against the gate, asks the signer for an EIP-712 signature, sends the mint transaction, waits for it to confirm, and writes the file from the mint event.
+
+```typescript
+import { writeFile } from "node:fs/promises";
+
+const minted = await ntm.nota.create({
+  type: "address",
+  chainName: "ethereum",
+  chainId: 1,
+  identifier: await signer.getAddress(),
+  name: "My Main Wallet",
 });
 
-const nota = await ntm.nota
-  .create({
-    type: "address",
-    chainId: 1,
-    chainName: "ethereum",
-    identifier: await signer.getAddress(),
-    name: "My Main Wallet",
-    alias: "me.nota",
-  })
-  .sign(signer);
+await writeFile(minted.fileName, minted.file);
 
-const json = nota.serialize();
-console.log(json);
+console.log("notaId:", minted.notaId);
+console.log("minted in:", minted.transactionHash);
 ```
 
-The `serialize()` call returns a standards-compliant v1.0 `.nota` JSON document. Save it to a file, send it over a messenger, or encode it into a QR code.
+`minted.file` is a `Uint8Array`: the binary `.nota` container. Save it with the `.nota` extension, attach it to a message, or encode it into a QR code. `minted.notaId` is the file's identity in the registry.
 
-## Parse and validate
+Three things to know before you mint anything real:
+
+- **Everything in the file is public and permanent.** The content and metadata are published on-chain. Revoking a file marks its record; it does not erase it. Keep personal data and secrets out.
+- **Content cannot be edited.** To change a name or description you mint a successor that replaces the file.
+- **An alias costs NOTA.** Adding `alias: "me.nota"` registers the alias in the same transaction and charges `aliasFee`. [Registering a Resource](../guides/registering-a-resource.md) shows how to quote and approve it.
+
+## Read and verify a file
+
+A recipient does not take a file at its word. `ntm.nota.verify()` parses the bytes strictly, recomputes the identifiers, checks the signature, checks that the file names a registry this client trusts, and then asks that registry for the record.
 
 ```typescript
-import { Notareum } from "@notareum/sdk";
+import { readFile } from "node:fs/promises";
 
-const ntm = Notareum({ provider, contracts: { /* same as above */ } });
+const bytes = new Uint8Array(await readFile(minted.fileName));
+const { file, standing } = await ntm.nota.verify(bytes);
 
-const received: string = /* the JSON you received */;
-const file = ntm.nota.parse(received);
-ntm.nota.validate(file);
-
-console.log("Signer:", file.signature.address);
-console.log("Resource:", file.resource.identifier);
-console.log("Chain:", file.chain.name, file.chain.chainId);
+console.log(standing.label);                    // "Registered. Not socially verified."
+console.log("Resource:", file.content.resource.identifier);
+console.log("Chain:", file.content.chain.name, file.content.chain.chainId);
+console.log("Issuer:", file.content.issuer.account);
+console.log("Control:", standing.controlProof); // "self" or "claimed"
 ```
 
-`validate` throws on any schema or signature error. On success, you have a well-formed `.nota` file whose signature matches the claimed address.
+A malformed or tampered file throws. Otherwise `standing.state` tells you what you may show the user:
+
+| `standing.state` | What it means |
+|---|---|
+| `unconfirmed` | Well formed and signed, but the registry could not be consulted. Show "Not confirmed". |
+| `registered` | The registry holds the record. Registered, and not socially verified. |
+| `socially-verified` | A quorum of staked validators approved the file. |
+| `warning` | Disputed, revoked, superseded, or expired. Do not offer it as a destination without an explicit override. |
+| `invalid` | The registry has no matching record. Refuse to load it. |
+
+The file you just minted is **registered**. That means it is well formed, signed by its issuer, and on the registry. It does not mean validators have looked at it.
+
+In this example the issuer is the address in the file, so the gate could establish on-chain that the issuer controls it, and `standing.controlProof` is `"self"`. A file about a contract, an NFT, or somebody else's address is `"claimed"`.
 
 ## End-to-end flow
 
@@ -75,97 +114,52 @@ console.log("Chain:", file.chain.name, file.chain.chainId);
 sequenceDiagram
     participant A as Alice
     participant S as SDK
-    participant F as .nota file
-    participant B as Bob's Wallet
+    participant R as NotaRegistry
+    participant G as Conformance Gate
+    participant B as Bob's wallet
 
     A->>S: ntm.nota.create(...)
-    S->>F: unsigned NotaFile
-    A->>S: .sign(signer)
-    S->>F: signed NotaFile
-    A->>B: send file over any channel
-    B->>S: ntm.nota.parse(json)
-    S->>B: validate signature
-    B->>B: optionally check on-chain status
-    B->>A: transaction proceeds
+    S->>G: check(), a free preflight
+    A->>S: sign the content (EIP-712)
+    S->>R: mint(nota, metadata, signature)
+    R->>G: check(nota, metadata, signature)
+    R-->>S: NotaMinted event, status REGISTERED
+    S-->>A: .nota file
+    A->>B: send the file over any channel
+    B->>S: ntm.nota.verify(bytes)
+    S->>R: getNota(notaId)
+    R-->>B: record and status
 ```
 
-## Optional: register and verify on-chain
+## Optional: request social verification
 
-Registering on-chain anchors the resource in the registry and unlocks validator verification.
+Social verification asks staked validators to check the file and vote on it. It costs a fee in NOTA, which the Verification Engine pulls from the account that makes the request, so approve the fee first.
 
 ```typescript
-await ntm.registry.registerResource(
-  0,                                    // resourceType: ADDRESS
-  1n,                                   // chainId: Ethereum mainnet
-  await signer.getAddress(),
-  "0x" + "00".repeat(32),               // proofHash
-  "me.nota"
+import { Contract } from "ethers";
+import { VerificationLevel } from "@notareum/sdk";
+
+const fee = await ntm.verification.getVerificationFee(VerificationLevel.BASIC); // 100 NOTA
+
+const nota = new Contract(
+  contracts.notaToken,
+  ["function approve(address spender, uint256 amount) returns (bool)"],
+  signer,
 );
+await (await nota.approve(ntm.verification.address, fee)).wait();
 
-const resourceId = ntm.registry.computeResourceId(0, 1n, await signer.getAddress());
-await ntm.verification.requestVerification(resourceId, 0);  // BASIC level
+await ntm.verification.requestVerification(minted.notaId, VerificationLevel.BASIC);
 ```
 
-From here, validators pick up the request and submit attestations. When quorum is reached, the resource becomes `VERIFIED` in the registry.
+> **On a local deployment.** The deploy script grants no roles. Until the Verification Engine holds `ROLE_OPERATOR` it cannot change a file's status, and `requestVerification` reverts. The contracts repository's README shows the two grants to make.
 
-## Python one-liner
-
-```python
-from notareum import Notareum
-from web3 import Web3
-
-w3 = Web3(Web3.HTTPProvider("https://mainnet.infura.io/v3/<key>"))
-ntm = Notareum(provider=w3, contracts={...})
-
-nota = ntm.nota.create(
-    type="address",
-    chain_id=1,
-    chain_name="ethereum",
-    identifier="0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
-    name="My Main Wallet",
-    alias="me.nota",
-)
-signed = nota.sign(private_key=b"\x01" * 32)
-print(signed.serialize())
-```
-
-## Rust equivalent
-
-```rust
-use std::sync::Arc;
-use notareum::{Notareum, ClientConfig, ContractAddresses, CreateNotaOptions};
-use ethers::providers::{Http, Provider};
-use ethers::signers::{LocalWallet, Signer};
-
-let provider = Arc::new(Provider::<Http>::try_from(std::env::var("RPC_URL")?)?);
-let wallet: LocalWallet = std::env::var("PRIVATE_KEY")?.parse()?;
-let private_key_hex = std::env::var("PRIVATE_KEY")?;
-
-let ntm = Notareum::new(ClientConfig {
-    provider,
-    signer: Some(wallet.clone()),
-    contracts: /* ContractAddresses { ... } */,
-})?;
-
-let signed = ntm.nota.create(CreateNotaOptions {
-    type_: "address".into(),
-    chain_name: "ethereum".into(),
-    chain_id: 1,
-    identifier: format!("{:#x}", wallet.address()),
-    name: Some("My Main Wallet".into()),
-    alias: Some("me.nota".into()),
-    ..CreateNotaOptions::new("address", "ethereum", 1, format!("{:#x}", wallet.address()))
-})?
-.validate()?
-.sign(&private_key_hex)?;
-
-println!("{}", signed.serialize()?);
-```
+The file moves to `PENDING`. Validators reconstruct it from the chain, run their checks, and submit attestations. When a quorum approves, the status becomes `VERIFIED` and `ntm.nota.verify()` reports `socially-verified`. If the quorum rejects, the file goes back to `REGISTERED`.
 
 ## What to read next
 
 * [Your First .nota File](../guides/your-first-nota-file.md) for a fuller tutorial
-* [.nota File Format](../protocol/nota-file-format.md) for the full schema
-* [Registering a Resource](../guides/registering-a-resource.md) for the on-chain flow
-* [Requesting Verification](../guides/requesting-verification.md) for the validator workflow
+* [.nota File Format](../protocol/nota-file-format.md) for the container and the content layer
+* [Minting and the Conformance Gate](../protocol/minting-and-conformance-gate.md) for what the gate checks
+* [Registering a Resource](../guides/registering-a-resource.md) for the mint flow step by step
+* [Requesting Verification](../guides/requesting-verification.md) for social verification
 * [SDK Overview](../sdks/overview.md) for all three languages
