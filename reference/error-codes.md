@@ -114,9 +114,10 @@ The gate reverts with the number of the first rule that fails. The registry rais
 | `ZeroAmount()` | `collectFee` with an amount of zero. |
 | `RateExceedsMax(uint256 rate, uint256 max)` | A burn or treasury rate above 5000 bps. |
 | `CombinedRateExceedsBps(uint256 combined)` | The burn and treasury rates together would exceed 10,000 bps. |
+| `NoValidators()` | `distributeFees` with an empty list. |
 | `NothingToDistribute()` | `distributeFees` with no pending fees. |
 | `NothingToClaim()` | `claimReward` with a zero balance. |
-| `ZeroAddress()` | A zero address was passed to the constructor, `setTreasury`, or `setBurnAddress`. |
+| `ZeroAddress()` | A zero address was passed to the constructor, `setTreasury`, or `setBurnAddress`, or appears in the list given to `distributeFees`. |
 
 ### NOTA Token
 

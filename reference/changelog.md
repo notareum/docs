@@ -79,6 +79,7 @@ All v1.0 parameters are unchanged.
 
 - The reference contracts follow the v1.1 draft. `NotareumNotaRegistry` mints files and keeps one record per file, keyed by `notaId`. `NotareumConformanceGate` is new. `NotareumVerificationEngine` takes requests and attestations by `notaId`.
 - The four rules under "Specified, not yet implemented" above are not enforced.
+- `NotareumFeeManager` now restricts `collectFee` and `distributeFees` to `ROLE_OPERATOR`, as the specification requires. `distributeFees` refuses an empty list and carries what it cannot split to the next distribution, and `NotareumVerificationEngine` pays the unrefunded part of a rejected fee in through `collectFee`. See [FeeManager](../smart-contracts/fee-manager.md).
 - No deployment addresses are published. See [Contract Addresses](contract-addresses.md).
 
 ### Python SDK and Rust SDK
