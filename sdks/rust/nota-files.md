@@ -1,6 +1,8 @@
 # Rust: .nota Files
 
-`NotaFileClient` in the Rust SDK creates, signs, parses, validates, and serializes `.nota` files. Everything on this page is off-chain and synchronous: no network, no async, just local cryptography over `serde_json`. Access the client as the `nota` field on the `Notareum` factory: `ntm.nota`.
+> **Protocol v1.0 only.** The Rust SDK implements protocol v1.0, in which a `.nota` file is a signed JSON document, a resource is registered with `register()`, and files are signed with EIP-191. It cannot create or read v1.1 files, which are binary containers created by minting, and it cannot call the v1.1 contracts. For protocol v1.1 (draft), use the [TypeScript SDK 2.x](../typescript/getting-started.md). This page documents the v1.0 API; the v1.0 specification is in the [protocol repository](https://github.com/notareum/protocol/tree/main/v1.0).
+
+`NotaFileClient` in the Rust SDK creates, signs, parses, validates, and serializes v1.0 `.nota` documents. Everything on this page is off-chain and synchronous: no network, no async, just local cryptography over `serde_json`. Access the client as the `nota` field on the `Notareum` factory: `ntm.nota`.
 
 ## Builder pattern
 
@@ -35,7 +37,7 @@ pub fn create(
 ) -> Result<NotaBuilder, SdkError>
 ```
 
-`CreateNotaOptions` fields mirror the TS/Python SDKs: `type_`, `chain_name`, `chain_id`, `network`, `identifier`, `name`, `alias`, `description`, `resource_metadata`, `issuer_name`, `issuer_entity_type`.
+`CreateNotaOptions` fields mirror the TypeScript SDK 1.x and the Python SDK: `type_`, `chain_name`, `chain_id`, `network`, `identifier`, `name`, `alias`, `description`, `resource_metadata`, `issuer_name`, `issuer_entity_type`.
 
 ## `sign(private_key_hex)`
 
@@ -112,6 +114,7 @@ The off-chain building blocks (`.nota` builder/parser/validator, keccak256, EIP-
 
 ## Related
 
-- [.nota File Format protocol page](../../protocol/nota-file-format.md)
+- [v1.0 file format specification](https://github.com/notareum/protocol/blob/main/v1.0/01-nota-format.md), the format this SDK reads and writes
 - [Registry client](registry.md)
-- [Your First .nota File guide](../../guides/your-first-nota-file.md)
+- [.nota File Format protocol page](../../protocol/nota-file-format.md), which describes the v1.1 container
+- [Your First .nota File guide](../../guides/your-first-nota-file.md), which uses the TypeScript SDK and protocol v1.1
