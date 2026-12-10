@@ -1,6 +1,8 @@
 # Python: API Reference
 
-Complete method surface for the `notareum` Python SDK. All write methods require an `eth_account.Account` (or compatible) passed as `account=` to the `Notareum` constructor.
+> **Protocol v1.0 only.** The Python SDK implements protocol v1.0, in which a `.nota` file is a signed JSON document, a resource is registered with `register()`, and files are signed with EIP-191. It cannot create or read v1.1 files, which are binary containers created by minting, and it cannot call the v1.1 contracts. For protocol v1.1 (draft), use the [TypeScript SDK 2.x](../typescript/getting-started.md). This page documents the v1.0 API; the v1.0 specification is in the [protocol repository](https://github.com/notareum/protocol/tree/main/v1.0).
+
+Complete method surface for the `notareum` Python SDK, version 0.1.0, installed from its [git repository](https://github.com/notareum/notareum-py-sdk). All write methods require an `eth_account.Account` (or compatible) passed as `account=` to the `Notareum` constructor.
 
 ## Factory
 

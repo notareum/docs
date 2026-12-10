@@ -1,18 +1,22 @@
 # Python: Getting Started
 
-`notareum` is the official Python SDK for the Notareum Protocol. It supports Python 3.10+ and is built on top of `web3.py` v7 and `eth_account`. This page installs the package, configures a provider and account, and produces a signed `.nota` file.
+> **Protocol v1.0 only.** The Python SDK implements protocol v1.0, in which a `.nota` file is a signed JSON document, a resource is registered with `register()`, and files are signed with EIP-191. It cannot create or read v1.1 files, which are binary containers created by minting, and it cannot call the v1.1 contracts. For protocol v1.1 (draft), use the [TypeScript SDK 2.x](../typescript/getting-started.md). This page documents the v1.0 API; the v1.0 specification is in the [protocol repository](https://github.com/notareum/protocol/tree/main/v1.0).
+
+`notareum` is the official Python SDK for the Notareum Protocol. It supports Python 3.10+ and is built on top of `web3.py` (6.0 or newer) and `eth_account`. This page installs the package, configures a provider and account, and produces a signed v1.0 `.nota` document.
 
 ## Install
 
+The package is not published on PyPI. Install version 0.1.0 from its git repository:
+
 ```bash
-pip install notareum
+pip install git+https://github.com/notareum/notareum-py-sdk.git
 # or with Poetry
-poetry add notareum
+poetry add git+https://github.com/notareum/notareum-py-sdk.git
 # or with uv
-uv pip install notareum
+uv pip install git+https://github.com/notareum/notareum-py-sdk.git
 ```
 
-`web3` and `eth_account` are pulled in as direct dependencies. Production deployments typically also want `httpx` or `requests` for custom transports.
+That pulls in `web3`, `eth-account`, `eth-utils`, and `pydantic`. `pip install notareum` does not install this SDK.
 
 ## Requirements
 
@@ -47,7 +51,7 @@ ntm = Notareum(
 )
 ```
 
-Contract addresses for the current deployment are listed in [Contract Addresses](../../reference/contract-addresses.md).
+No contract addresses are published; see [Contract Addresses](../../reference/contract-addresses.md). The SDK calls the v1.0 contract interface, so it needs a deployment of the v1.0 contracts and does not work against the v1.1 registry.
 
 ## Your first .nota file
 
@@ -69,7 +73,7 @@ serialized = nota.serialize()
 print(serialized)
 ```
 
-The resulting string is canonical, deterministic JSON safe to send over any channel: HTTP, email, QR code, or a file on disk. Recipients (in Python, TS, or Rust) will see the same bytes and verify the same signature.
+The resulting string is a v1.0 JSON document. A recipient using a v1.0 SDK can parse it and check its signature. A v1.1 reader does not accept it as a `.nota` file; the TypeScript SDK 2.x can import it as a draft, which the issuer then signs and mints.
 
 ## Read a contract
 

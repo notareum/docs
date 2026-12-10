@@ -1,6 +1,8 @@
 # Python: .nota Files
 
-`NotaFileClient` creates, signs, parses, validates, and serializes `.nota` files from Python. Everything on this page is purely off-chain and requires no RPC connection, only a private key for signing. The client is reachable as `ntm.nota`.
+> **Protocol v1.0 only.** The Python SDK implements protocol v1.0, in which a `.nota` file is a signed JSON document, a resource is registered with `register()`, and files are signed with EIP-191. It cannot create or read v1.1 files, which are binary containers created by minting, and it cannot call the v1.1 contracts. For protocol v1.1 (draft), use the [TypeScript SDK 2.x](../typescript/getting-started.md). This page documents the v1.0 API; the v1.0 specification is in the [protocol repository](https://github.com/notareum/protocol/tree/main/v1.0).
+
+`NotaFileClient` creates, signs, parses, validates, and serializes v1.0 `.nota` documents from Python. Everything on this page is purely off-chain and requires no RPC connection, only a private key for signing. The client is reachable as `ntm.nota`.
 
 ## Builder pattern
 
@@ -25,7 +27,7 @@ wire = nota.serialize()       # canonical JSON string
 
 ## `create(...)`
 
-Creates a new builder. Accepts the same fields as the TypeScript SDK but in `snake_case`:
+Creates a new builder. Accepts the same fields as the TypeScript SDK 1.x but in `snake_case`:
 
 ```python
 def create(
@@ -124,6 +126,7 @@ proof_hash = "0x" + keccak(wire.encode()).hex()
 
 ## Related pages
 
-- [.nota File Format](../../protocol/nota-file-format.md)
-- [Registry client](registry.md) for turning a `.nota` into an on-chain record
-- [Your First .nota File](../../guides/your-first-nota-file.md)
+- [v1.0 file format specification](https://github.com/notareum/protocol/blob/main/v1.0/01-nota-format.md), the format this SDK reads and writes
+- [Registry client](registry.md) for turning a v1.0 `.nota` document into an on-chain record
+- [.nota File Format](../../protocol/nota-file-format.md), which describes the v1.1 container
+- [Your First .nota File](../../guides/your-first-nota-file.md), which uses the TypeScript SDK and protocol v1.1

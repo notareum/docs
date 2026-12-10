@@ -1,6 +1,8 @@
 # Python: Registry
 
-`RegistryClient` is the on-chain half of `.nota` files. It wraps the `NotaRegistry` contract and lets you register, resolve, and revoke resources. Access it as `ntm.registry`. All write methods require the `Notareum` instance to be constructed with an `account`.
+> **Protocol v1.0 only.** The Python SDK implements protocol v1.0, in which a `.nota` file is a signed JSON document, a resource is registered with `register()`, and files are signed with EIP-191. It cannot create or read v1.1 files, which are binary containers created by minting, and it cannot call the v1.1 contracts. For protocol v1.1 (draft), use the [TypeScript SDK 2.x](../typescript/getting-started.md). This page documents the v1.0 API; the v1.0 specification is in the [protocol repository](https://github.com/notareum/protocol/tree/main/v1.0).
+
+`RegistryClient` is the on-chain half of v1.0 `.nota` documents. It wraps the v1.0 `NotaRegistry` contract and lets you register, resolve, and revoke resources. In protocol v1.1 there is no `register()` call: a file is registered by minting it, and records are keyed by `notaId`. Access it as `ntm.registry`. All write methods require the `Notareum` instance to be constructed with an `account`.
 
 ## Write methods
 
@@ -125,6 +127,7 @@ print(info.owner, info.verification_level)
 
 ## See also
 
-- [Resource Registry protocol page](../../protocol/resource-registry.md)
-- [Registering a Resource guide](../../guides/registering-a-resource.md)
+- [v1.0 registry specification](https://github.com/notareum/protocol/blob/main/v1.0/02-resource-registry.md), the interface this client calls
+- [Resource Registry protocol page](../../protocol/resource-registry.md), which describes the v1.1 registry
+- [Registering a Resource guide](../../guides/registering-a-resource.md), which uses the TypeScript SDK and protocol v1.1
 - [Python API Reference](api-reference.md)
