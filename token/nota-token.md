@@ -1,6 +1,6 @@
 # $NOTA Token
 
-`$NOTA` is the native utility and governance token of the Notareum Protocol. It powers every economic interaction: verification fees, validator staking, dispute bonds, slashing penalties, fee distribution, and governance voting (via veNOTA).
+`$NOTA` is the native utility and governance token of the Notareum Protocol. It powers every economic interaction: protocol fees, validator staking, dispute bonds, slashing penalties, fee distribution, and governance voting (via veNOTA).
 
 ## At a glance
 
@@ -21,18 +21,18 @@
 ```mermaid
 flowchart TB
     NOTA((NOTA))
-    NOTA --> Fees[Verification fees]
+    NOTA --> Fees[Protocol fees]
     NOTA --> Stake[Validator staking]
     NOTA --> Bond[Dispute bonds]
     NOTA --> Vote[Governance via veNOTA]
     NOTA --> Integrate[Integration rewards]
 ```
 
-**Verification fees**: users pay NOTA to request verification of a resource. Fees scale with verification level (Basic, Enhanced, Institutional). See [Fee Model](../protocol/fee-model.md).
+**Protocol fees**: requesting social verification of a minted `.nota` file is paid in NOTA, and the fee scales with the verification level (Basic, Enhanced, Institutional). Registering an alias is paid in NOTA too, in the mint transaction that carries the alias. Minting itself has a `mintFee`, which is 0 NOTA initially and capped at 10 NOTA. See [Fee Model](../protocol/fee-model.md).
 
 **Validator staking**: validators lock NOTA to earn the right to attest. Stake determines tier, which determines daily verification capacity and share of fees. See [Staking and Tiers](../protocol/staking-and-tiers.md).
 
-**Dispute bonds**: challenging a verification decision requires posting a NOTA bond. Successful disputes return the bond with a reward; frivolous disputes forfeit it. See [Dispute Resolution](../protocol/dispute-resolution.md).
+**Dispute bonds**: reporting a validator for a false verification requires posting a NOTA bond. A successful dispute returns the bond with a reward; a failed one forfeits it. Challenging a minted file with a content report requires a bond of 1,000 NOTA; content reports are specified in protocol v1.1 (draft) and not yet implemented in the reference contracts. See [Dispute Resolution](../protocol/dispute-resolution.md).
 
 **Governance**: NOTA holders can lock tokens into veNOTA for voting power. Longer locks grant more voting influence. See [veNOTA](venota.md) and [Governance](../protocol/governance.md).
 

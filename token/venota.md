@@ -50,18 +50,25 @@ import { Notareum } from "@notareum/sdk";
 
 const ntm = Notareum({ provider, signer, contracts });
 
-// Lock 1,000 NOTA for 2 years
+// Lock 1,000 NOTA for 2 years. Approve the veNOTA contract to spend the NOTA first.
 const amount = 1000n * 10n ** 18n;
 const duration = 2n * 365n * 24n * 3600n;
-await ntm.governance.lock(amount, duration);
+const hash = await ntm.governance.createLock(amount, duration);
+await provider.waitForTransaction(hash);
 
-// Check current voting power
+// Each lock is an NFT. List the locks this account owns.
+const locks = await ntm.governance.getLocks(address);
+const { tokenId } = locks[0];
+
+// Current voting power, summed over the account's locks
 const power = await ntm.governance.getVotingPower(address);
 console.log(`Voting power: ${power}`);
 
-// Unlock after expiration
-await ntm.governance.unlock(lockId);
+// Withdraw after the lock has expired
+await ntm.governance.withdraw(tokenId);
 ```
+
+This is the TypeScript SDK 2.x API. In 1.x the calls were `lock()` and `unlock()`; see [Migrating from 1.x](../sdks/typescript/migrating-from-1x.md).
 
 ## Related pages
 
