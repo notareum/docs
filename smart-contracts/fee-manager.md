@@ -46,24 +46,26 @@ flowchart TD
     D --> V[Validators: the remainder]
 ```
 
-- **Mint and alias fees.** The registry collects them from the submitter of the mint and sends them to its `feeCollector`, which should be the fee manager.
-- **Verification fees.** An approved request's fee goes straight from the engine to the approving validators and never reaches the fee manager. When a request is not verified, half is refunded and half is sent to the fee manager.
+- **Mint and alias fees.** The registry collects them from the submitter of the mint and sends them to its `feeCollector`. The specification intends that to be the fee manager, but read the note under [`collectFee`](#collectfee) before pointing it there.
+- **Verification fees.** An approved request's fee goes straight from the engine to the approving validators and never reaches the fee manager. When a request is not verified, half is refunded and the engine pays the other half into the fee manager through `collectFee`.
 - **Dispute bonds.** The slashing manager holds a bond while a dispute is open and returns or burns it itself. Bonds do not pass through the fee manager.
 
 ### `collectFee`
 
 ```solidity
-function collectFee(address payer, uint256 amount, FeeType feeType) external whenNotPaused;
+function collectFee(address payer, uint256 amount, FeeType feeType) external restricted whenNotPaused;
 ```
 
 Pulls `amount` NOTA from `payer`, who must have approved the fee manager, adds it to `pendingFees`, adds it to the running total for `feeType`, and emits `FeeCollected`. Reverts with `ZeroAmount` for an amount of zero.
 
-> **Specified, not yet implemented.** The registry and the verification engine send NOTA to the fee manager with a plain token transfer. They do not call `collectFee`, so those amounts are not added to `pendingFees` or to the per-type totals, and `distributeFees` does not split them. The deployment script also makes the deployer, not the fee manager, the registry's fee collector.
+The function spends the payer's allowance, so it is restricted to `ROLE_OPERATOR` and is not open to arbitrary callers. The verification engine holds that role and is the contract that calls it.
+
+> **Specified, not yet implemented.** The registry does not call `collectFee`. It sends mint and alias fees to its `feeCollector` with a plain token transfer, and NOTA that reaches the fee manager that way is not added to `pendingFees` or to the per-type totals. `distributeFees` does not split it, and nothing else can move it out. For that reason the deployment script makes the deployer, not the fee manager, the registry's fee collector.
 
 ## Distribution
 
 ```solidity
-function distributeFees(address[] calldata validators) external whenNotPaused;
+function distributeFees(address[] calldata validators) external restricted whenNotPaused;
 function claimReward() external whenNotPaused;
 function pendingReward(address validator) external view returns (uint256 reward);
 ```
@@ -73,16 +75,19 @@ function pendingReward(address validator) external view returns (uint256 reward)
 ```
 burnAmount      = (total * burnRate) / 10000
 treasuryAmount  = (total * treasuryRate) / 10000
-validatorAmount = total - burnAmount - treasuryAmount
+perValidator    = (total - burnAmount - treasuryAmount) / validators.length
 ```
 
 - `burnAmount` is transferred to `burnAddress`.
 - `treasuryAmount` is transferred to `treasury`.
-- `validatorAmount` is divided equally among the addresses in `validators` and credited to each one's reward balance.
+- `perValidator` is credited to the reward balance of each address in `validators`.
+- Whatever the equal split cannot divide stays in `pendingFees` and is part of the next distribution.
 
-With the defaults, 10% is burned, 20% goes to the treasury, and 70% goes to validators. It reverts with `NothingToDistribute` when `pendingFees` is zero, and emits `FeesDistributed(burned, toTreasury, toValidators)`.
+With the defaults, 10% is burned, 20% goes to the treasury, and 70% goes to validators. It emits `FeesDistributed(burned, toTreasury, toValidators)`, where `toValidators` is the amount actually credited.
 
-The list of validators is supplied by the caller. The contract does not track the validator set, so the caller is trusted to pass the right one, and it should not be empty. The specification notes this as a limitation and expects a later version to track validators on-chain.
+It reverts with `NoValidators` for an empty list, with `NothingToDistribute` when `pendingFees` is zero, and with `ZeroAddress` if the list contains the zero address, which could never claim.
+
+The list of validators is supplied by the caller. The contract does not track the validator set, so the caller chooses who is rewarded. That is why the function is restricted to `ROLE_OPERATOR`, and why the operator is trusted to pass the right set. The specification notes this as a limitation and expects a later version to track validators on-chain.
 
 A validator withdraws their balance with `claimReward`, which reverts with `NothingToClaim` when the balance is zero and emits `ValidatorRewardClaimed`. `pendingReward` reads a balance.
 
@@ -126,9 +131,9 @@ The constructor takes the token, the burn address, the treasury, and the access 
 | `pause`, `unpause` | `ROLE_PAUSER` |
 | `claimReward` | Any account |
 
-> **Specified, not yet implemented.** The specification restricts `collectFee` and `distributeFees` to `ROLE_OPERATOR`, and the access manager maps both selectors to that role. In the current source neither function carries the `restricted` modifier, so the mapping has no effect and any account can call them.
+`collectFee` and `distributeFees` both carry the `restricted` modifier, so a caller without `ROLE_OPERATOR` is refused with `AccessManagedUnauthorized`. An operator account has to call `distributeFees`; nothing in the protocol calls it automatically.
 
-While the contract is paused, `collectFee`, `distributeFees`, and `claimReward` revert. The setters do not.
+While the contract is paused, `collectFee`, `distributeFees`, and `claimReward` revert. The setters do not. Because the verification engine pays in through `collectFee`, a request that is being rejected cannot resolve while the fee manager is paused. It resolves once the fee manager is unpaused. Approvals are not affected.
 
 ## Events
 
@@ -148,10 +153,11 @@ event ContractUnpaused(address indexed by);
 
 | Error | Raised when |
 |---|---|
-| `ZeroAddress()` | A zero address was passed to the constructor, `setTreasury`, or `setBurnAddress`. |
+| `ZeroAddress()` | A zero address was passed to the constructor, `setTreasury`, or `setBurnAddress`, or appears in the list given to `distributeFees`. |
 | `ZeroAmount()` | `collectFee` with an amount of zero. |
 | `RateExceedsMax(uint256 rate, uint256 max)` | A burn or treasury rate above 5000 bps. |
 | `CombinedRateExceedsBps(uint256 combined)` | The two rates together would exceed 10,000 bps. |
+| `NoValidators()` | `distributeFees` with an empty list. |
 | `NothingToDistribute()` | `distributeFees` with no pending fees. |
 | `NothingToClaim()` | `claimReward` with a zero balance. |
 
