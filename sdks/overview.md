@@ -1,75 +1,116 @@
 # SDK Overview
 
-Notareum ships three first-class SDKs that expose the same protocol surface: TypeScript, Python, and Rust. Each SDK wraps the same set of deployed smart contracts (`NotaRegistry`, `VerificationEngine`, `ValidatorStaking`, `NOTAToken`, `veNOTA`, `FeeManager`, `SlashingManager`, `AccessManager`) behind a unified `Notareum` factory that exposes six sub-clients.
+Notareum has three SDKs: TypeScript, Python, and Rust. They do not implement the same protocol version, and the difference matters before you pick one.
+
+- The **TypeScript SDK 2.x** implements protocol v1.1 (draft). A `.nota` file is a binary container that is created by minting it through the registry.
+- The **Python and Rust SDKs** implement protocol v1.0, where a `.nota` file is a signed JSON document that is registered in a separate step. They cannot read v1.1 files or call the v1.1 contracts.
+
+v1.1 is not wire-compatible with v1.0. A v1.0 parser cannot read a v1.1 file, and a v1.0 JSON document is not a valid v1.1 file. If you are starting a new integration, use the TypeScript SDK.
 
 ## At a glance
 
-| SDK | Package | Runtime | Tests | Status |
-|-----|---------|---------|-------|--------|
-| TypeScript | `@notareum/sdk` | Node.js 20+, browsers (ESM) | 159 passing | Stable |
-| Python | `notareum` | Python 3.10+ | 189 passing | Stable |
-| Rust | `notareum` | Rust edition 2021 (stable), Tokio | 127 passing | Stable |
+| SDK | Package | Protocol | Install from | Runtime |
+|-----|---------|----------|--------------|---------|
+| TypeScript | `@notareum/sdk` 2.x | v1.1 (draft) | npm | Node.js 18 or newer, modern browsers, ESM only |
+| Python | `notareum` 0.1.0 | v1.0 | The git repository. Not on PyPI. | Python 3.10 or newer |
+| Rust | `notareum` 0.1.0 | v1.0 | The git repository. Not on crates.io. | Rust edition 2021, Tokio |
 
-All three SDKs implement:
+## Installing
 
-- `.nota` file creation, signing, parsing, validation, and serialization (off-chain, no gas).
-- On-chain resource registration, alias resolution, and revocation via `NotaRegistry`.
-- Verification request and attestation flows via `VerificationEngine`.
-- Validator staking, unstaking, and tier queries via `ValidatorStaking`.
-- veNOTA governance locks and voting power queries via `veNOTA`.
-- Fee configuration reads and governance-only writes via `FeeManager`.
+**TypeScript:**
 
-## Feature matrix
+```bash
+npm install @notareum/sdk ethers
+```
 
-| Capability | TypeScript | Python | Rust |
-|------------|:---------:|:------:|:----:|
-| `.nota` create / sign / parse | ✓ | ✓ | ✓ |
-| Fluent builder API | ✓ | ✓ | ✓ |
-| Resource registration | ✓ | ✓ | ✓ |
-| Alias resolution | ✓ | ✓ | ✓ |
-| Verification requests | ✓ | ✓ | ✓ |
-| Attestation submission | ✓ | ✓ | ✓ |
-| Staking + tiers | ✓ | ✓ | ✓ |
-| veNOTA governance | ✓ | ✓ | ✓ |
-| Fee reads | ✓ | ✓ | ✓ |
-| Async transport | native Promise | sync + async helpers | native `tokio` |
-| Strong typing | TypeScript types | Python type hints + dataclasses | `serde` + `thiserror` |
-| Minimum toolchain | Node 20, ethers v6 | Python 3.10, web3.py 7 | Rust edition 2021, ethers v2 |
+**Python** (from the repository, because the package is not published on PyPI):
 
-## Choosing an SDK
+```bash
+pip install git+https://github.com/notareum/notareum-py-sdk.git
+```
 
-**TypeScript (`@notareum/sdk`).** The right choice for web dApps, wallets, browser extensions, and any Node.js backend. Integrates with `ethers` v6 providers and signers. Tree-shakeable ESM build, works in modern browsers, and ships with full `.d.ts` declarations.
+**Rust** (from the repository, because the crate is not published on crates.io):
 
-**Python (`notareum`).** The right choice for backend services, data pipelines, Jupyter notebooks, off-chain indexers, and institutional treasury tooling. Built on `web3.py`, integrates naturally with `eth_account`, `pandas`, and FastAPI/Django stacks.
+```toml
+[dependencies]
+notareum = { git = "https://github.com/notareum/notareum-rs-sdk" }
+ethers = "2"
+tokio = { version = "1", features = ["full"] }
+```
 
-**Rust (`notareum`).** The right choice for high-throughput validator nodes, indexers, embedded agents, and any service where a native compiled binary is preferred. Built on `ethers` v2 and `tokio`, published as a single crate on crates.io. Suitable for WebAssembly targets with minor feature adjustments.
+## What each SDK covers
 
-All three SDKs produce byte-identical `.nota` signatures and byte-identical resource IDs for the same inputs. You can create a `.nota` in Python on a backend, ship it to a browser, and verify it in TypeScript without any conversion.
+| Capability | TypeScript 2.x (v1.1 draft) | Python (v1.0) | Rust (v1.0) |
+|------------|:---------------------------:|:-------------:|:-----------:|
+| Mint a `.nota` file (`compose`, `check`, `sign`, `mint`) | Yes | No | No |
+| Read a v1.1 binary container under the reader trust rules | Yes | No | No |
+| Reconstruct a file from its `NotaMinted` event | Yes | No | No |
+| Import a v1.0 JSON document as a draft | Yes | No | No |
+| Registry records by `notaId`, head and canonical files, aliases | Yes | No | No |
+| Social verification by `notaId` | Yes | No | No |
+| v1.0 JSON documents: create, sign (EIP-191), parse | Parse and import only | Yes | Yes |
+| v1.0 registry (`register`, `proofHash`) | No. Removed in v1.1. | Yes | Yes |
+| Validator staking and tiers | Yes | 1.x-style client | 1.x-style client |
+| veNOTA locks and voting power | Yes | 1.x-style client | 1.x-style client |
+| Fee manager reads | Yes | 1.x-style client | 1.x-style client |
+
+The Python and Rust `.nota`, registry, and verification clients target the v1.0 contracts. Their staking, governance, and fee clients have the same shape as the TypeScript 1.x clients, with method names such as `unstake`, `claim_stake`, `lock`, and `unlock`. The staking and veNOTA contracts name those functions `requestUnstake`, `completeUnstake`, `createLock`, and `withdraw`, which is what TypeScript 2.x calls. Check a method against the contract before you rely on it.
+
+## The TypeScript SDK in one paragraph
+
+`Notareum(config)` returns six sub-clients that share a provider and an optional signer: `ntm.nota` (files: compose, sign, mint, read, verify, import legacy documents), `ntm.registry` (the registry and its Conformance Gate), `ntm.verification` (social verification), `ntm.staking`, `ntm.governance` (veNOTA), and `ntm.fee`.
+
+```typescript
+import { Notareum } from "@notareum/sdk";
+
+const ntm = Notareum({ provider, signer, contracts });
+
+// A file exists once it is minted. create() composes, preflights, signs, mints, and writes it.
+const minted = await ntm.nota.create({
+  type: "address",
+  chainName: "ethereum",
+  chainId: 1,
+  identifier: await signer.getAddress(),
+  name: "Treasury",
+});
+
+// Reading a file tells you what may be said about it.
+const { standing } = await ntm.nota.verify(minted.file);
+console.log(standing.label); // "Registered. Not socially verified."
+```
+
+Two points carry through every page of the TypeScript documentation:
+
+- **`notaId` identifies a file. `resourceId` identifies the resource the file describes.** Several files can describe one resource.
+- **A registered file is not a verified one.** Every minted file is registered. Only a file that a quorum of staked validators approved is `VERIFIED`.
+
+> **No published deployment.** Protocol v1.1 is a draft and no contract addresses are published. The code samples use `"0x..."` placeholders. To run them, deploy the contracts to a local node and pass the addresses the deploy script prints.
 
 ## Entry points
 
-```ts
-// TypeScript
+```typescript
+// TypeScript, protocol v1.1 (draft)
 import { Notareum } from "@notareum/sdk";
 const ntm = Notareum({ provider, signer, contracts });
 ```
 
 ```python
-# Python
+# Python, protocol v1.0
 from notareum import Notareum
 ntm = Notareum(provider=w3, contracts=addresses, account=acct)
 ```
 
 ```rust
-// Rust
+// Rust, protocol v1.0
 use notareum::Notareum;
 let ntm = Notareum::new(config)?;
 ```
 
-Each sub-client is reachable as a public field: `ntm.nota`, `ntm.registry`, `ntm.verification`, `ntm.staking`, `ntm.governance`, and `ntm.fee`.
+## Related pages
 
-See the language-specific Getting Started pages to install and make your first call:
-
-- [TypeScript Getting Started](typescript/getting-started.md)
-- [Python Getting Started](python/getting-started.md)
-- [Rust Getting Started](rust/getting-started.md)
+- [TypeScript: Getting Started](typescript/getting-started.md)
+- [TypeScript: Migrating from 1.x](typescript/migrating-from-1x.md)
+- [Python: Getting Started](python/getting-started.md)
+- [Rust: Getting Started](rust/getting-started.md)
+- [Minting and the Conformance Gate](../protocol/minting-and-conformance-gate.md)
+- [.nota File Format](../protocol/nota-file-format.md)
