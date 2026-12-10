@@ -1,0 +1,5 @@
+# Legacy GitBook table of contents. Mintlify does not build the site from it.
+SUMMARY.md
+
+# Mintlify skips files named CHANGELOG.md by default. This one is a page.
+!reference/changelog.md
