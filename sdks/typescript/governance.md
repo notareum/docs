@@ -1,101 +1,139 @@
 # TypeScript: Governance
 
-`GovernanceClient` is the front end to the `veNOTA` contract: lock NOTA to mint non-transferable veNOTA, use veNOTA balances to vote on protocol proposals, and unlock when your lock matures. Access as `ntm.governance`.
+`GovernanceClient`, reached as `ntm.governance`, wraps `NotareumVeNOTA`. Locking NOTA creates a veNOTA position with voting power. veNOTA is unchanged between protocol v1.0 and v1.1 (draft); what changed in SDK 2.x is that the methods now match the contract: every lock is its own NFT, and the calls take a token ID.
 
 ## The veNOTA model
 
-Locking longer grants more voting power. The contract implements a linear decay: 1 NOTA locked for the maximum duration yields 1 veNOTA; 1 NOTA locked for half the maximum yields 0.5 veNOTA. See [veNOTA](../../token/venota.md) for the exact decay curve and maximum lock duration.
+- `NotareumVeNOTA` is an ERC-721 contract. Each lock is one token, identified by a `tokenId`. An account can own several locks.
+- A lock lasts between 91 days and 1,461 days (4 years).
+- A lock's voting power decays linearly to zero at its expiry:
 
-veNOTA is not transferable, is not ERC-20 fungible, and decays continuously toward zero over the lock's life. Voting power is always read-time.
+```
+votingPower = amount * timeRemaining * 10 / 1,461 days
+```
+
+A lock at the maximum duration starts at 10 times the locked amount, and a shorter lock starts proportionally lower. An account's voting power is the sum over the locks it owns.
+
+See [veNOTA](../../token/venota.md).
 
 ## Write methods
 
-### `lock(amount, duration)`
+Every write returns the transaction hash and simulates the call first.
 
-Creates a new lock. `duration` is in seconds; the contract rejects values below the configured minimum or above the configured maximum. Requires a prior ERC-20 approval on NOTA for the `veNOTA` contract:
-
-```typescript
-async lock(amount: bigint, duration: bigint): Promise<string>
-```
-
-Returns the transaction hash. The `lockId` is emitted in the `LockCreated` event.
-
-### `extendLock(lockId, additionalDuration)`
-
-Extends an existing lock by adding to its duration. Useful to boost voting power without adding NOTA:
+### Creating a lock
 
 ```typescript
-async extendLock(lockId: bigint, additionalDuration: bigint): Promise<string>
+createLock(amount: bigint, duration: bigint | number): Promise<string>
 ```
 
-### `unlock(lockId)`
+Locks `amount` NOTA for `duration` seconds and mints the lock as an NFT to the caller. The veNOTA contract pulls the tokens, so approve `amount` to it first. The contract rejects a duration below 91 days or above 1,461 days.
 
-Unlocks a matured lock, returning the underlying NOTA to the owner. Reverts if the lock has not yet matured:
+The new token ID is emitted in the transaction's `LockCreated` event. You can also read the account's lock IDs with `getLockIds`.
+
+### Adding to a lock
 
 ```typescript
-async unlock(lockId: bigint): Promise<string>
+increaseLockAmount(tokenId: bigint, amount: bigint): Promise<string>
 ```
+
+Adds NOTA to a lock the caller owns. Requires a NOTA allowance for the veNOTA contract. The expiry does not change.
+
+### Extending a lock
+
+```typescript
+extendLock(tokenId: bigint, newDuration: bigint | number): Promise<string>
+```
+
+Re-locks for `newDuration` seconds counted from now. The new expiry must be later than the current one, and `newDuration` must be within the same 91-day and 1,461-day bounds.
+
+### Withdrawing
+
+```typescript
+withdraw(tokenId: bigint): Promise<string>
+```
+
+Withdraws the NOTA of an expired lock and burns its NFT. It reverts before the lock's expiry.
 
 ## Read methods
 
-### `getVotingPower(address)`
-
-Returns the current veNOTA voting power for an address, summed across all of its locks and decayed to "now":
-
 ```typescript
-async getVotingPower(address: string): Promise<bigint>
+getLock(tokenId: bigint): Promise<VeNOTALock>
+getLockIds(owner: string): Promise<bigint[]>
+getLocks(owner: string): Promise<VeNOTALock[]>
+getLockVotingPower(tokenId: bigint): Promise<bigint>
+getVotingPower(owner: string): Promise<bigint>
+getTotalVotingPower(): Promise<bigint>
+getLockCount(): Promise<bigint>
+getLockOwner(tokenId: bigint): Promise<string>
 ```
 
-### `getLock(lockId)`
-
-Fetches a single lock record:
-
 ```typescript
-async getLock(lockId: bigint): Promise<VeNOTALock>
+interface VeNOTALock {
+  tokenId: bigint;
+  amount: bigint;        // NOTA locked, in wei
+  lockStart: bigint;     // Unix seconds when the lock was created or last extended
+  lockEnd: bigint;       // Unix seconds when the NOTA can be withdrawn
+  votingPower: bigint;   // current power; zero once the lock has expired
+}
 ```
 
-`VeNOTALock` fields include `owner`, `amount`, `startTime`, `endTime`, and `isActive`.
-
-### `getTotalSupply()`
-
-Returns the total veNOTA supply (sum of live voting power across all addresses) at this moment:
-
-```typescript
-async getTotalSupply(): Promise<bigint>
-```
+- `getLock` returns one position with its current voting power. A token ID that does not exist, or whose lock was withdrawn, returns zeros.
+- `getLockIds` and `getLocks` list the locks an account owns.
+- `getLockVotingPower` is the current power of one lock.
+- `getVotingPower` is the current power of an account: the sum over its locks. It makes one call per lock.
+- `getTotalVotingPower` is the current power of all locks together.
+- `getLockCount` is the number of locks in existence. It is the ERC-721 `totalSupply`, a count of NFTs, not an amount of NOTA or of voting power.
+- `getLockOwner` returns the account that owns a lock.
 
 ## Full example
 
 ```typescript
-import { Notareum } from "@notareum/sdk";
 import { Contract, parseUnits } from "ethers";
+import { Notareum, NotareumNOTATokenABI } from "@notareum/sdk";
 
 const ntm = Notareum({ provider, signer, contracts });
-
 const me = await signer.getAddress();
 
-// 1. Approve NOTA for veNOTA
-const notaAbi = ["function approve(address,uint256) returns (bool)"];
-const amount = parseUnits("5000", 18); // 5,000 NOTA
-const nota = new Contract(contracts.notaToken, notaAbi, signer);
-await (await nota.approve(contracts.veNota, amount)).wait();
+// 1. Approve NOTA for the veNOTA contract
+const amount = parseUnits("5000", 18);
+const nota = new Contract(contracts.notaToken, NotareumNOTATokenABI, signer);
+await (await nota.approve(ntm.governance.address, amount)).wait();
 
-// 2. Lock for 2 years
-const twoYears = 2n * 365n * 24n * 60n * 60n;
-const lockTx = await ntm.governance.lock(amount, twoYears);
-console.log("Locked:", lockTx);
+// 2. Lock for two years
+const twoYears = 2 * 365 * 24 * 60 * 60;
+const txHash = await ntm.governance.createLock(amount, twoYears);
+await provider.waitForTransaction(txHash);
 
-// 3. Check voting power now vs. later
-const nowPower = await ntm.governance.getVotingPower(me);
-console.log("veNOTA now:", nowPower.toString());
+// 3. Find the lock and read its power
+const [tokenId] = (await ntm.governance.getLockIds(me)).slice(-1);
+const lock = await ntm.governance.getLock(tokenId);
+console.log(lock.amount, lock.lockEnd, lock.votingPower);
+
+console.log("my power:", await ntm.governance.getVotingPower(me));
+console.log("all power:", await ntm.governance.getTotalVotingPower());
+
+// 4. After lockEnd
+await ntm.governance.withdraw(tokenId);
 ```
 
-## Voting on proposals
+## What veNOTA governs in v1.1
 
-The `veNOTA` contract exposes voting power queries that the protocol's governance module reads. The proposal creation and voting UI is the Notareum governance portal, not part of this SDK directly. For on-chain proposal execution see the [Governance](../../protocol/governance.md) protocol page.
+The v1.1 draft adds governable parameters for minting: the mint fee (capped at 10 NOTA by a contract constant), the maximum metadata size, the social verification request timeout, and replacement of the Conformance Gate. The SDK reads voting power; it does not create proposals or cast votes. See [Governance](../../protocol/governance.md).
 
-## See also
+> **Specified, not yet implemented.** The specification assigns gate replacement to a dedicated `ROLE_GATE_ADMIN` with a 7-day execution delay. In the reference contracts `setConformanceGate` still answers to `ROLE_PROTOCOL_ADMIN`, and `setRequestTimeout` does not exist yet.
 
-- [veNOTA token page](../../token/venota.md)
-- [Participating in Governance guide](../../guides/participating-in-governance.md)
-- [Governance protocol page](../../protocol/governance.md)
+## Using the client on its own
+
+```typescript
+import { GovernanceClient } from "@notareum/sdk";
+
+const governance = new GovernanceClient("0x...", provider, signer);
+```
+
+## Related pages
+
+- [Staking](staking.md)
+- [API Reference](api-reference.md)
+- [veNOTA](../../token/venota.md)
+- [Governance](../../protocol/governance.md)
+- [Participating in Governance](../../guides/participating-in-governance.md)
