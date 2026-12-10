@@ -108,7 +108,7 @@ validatorAmount = total - burnAmount - treasuryAmount
 
 With defaults: 10% burned, 20% to treasury, 70% to validators.
 
-Validator rewards are split equally among the validators passed to `distributeFees(address[] validators)`. In production this should be the set of active validators at distribution time, weighted by recent verification count.
+Validator rewards are split equally among the validators passed to `distributeFees(address[] validators)`. In production this should be the set of active validators at distribution time, weighted by recent verification count. An empty list is refused, and whatever an equal split cannot divide stays pending for the next distribution.
 
 Each validator accumulates a reward balance, claimable with `claimReward()`.
 
@@ -173,7 +173,9 @@ See [Governance](governance.md) for the role structure and the progressive decen
 
 **Validator reward distribution.** `distributeFees` accepts a caller-supplied validator list, so the caller must honestly supply the correct set. The specification restricts `collectFee` and `distributeFees` to `ROLE_OPERATOR` for that reason. Future versions should track the active validator set on-chain.
 
-> **Specified, not yet implemented.** In the reference `NotareumFeeManager`, `collectFee` and `distributeFees` do not yet carry the access restriction, and the registry and Verification Engine forward fees by plain transfer, so those amounts do not enter `pendingFees`. See the [FeeManager contract](../smart-contracts/fee-manager.md) page.
+The reference `NotareumFeeManager` enforces that restriction, and the Verification Engine pays its share in through `collectFee`.
+
+> **Specified, not yet implemented.** The registry forwards mint and alias fees to its fee collector by plain transfer. If the collector is the fee manager, those amounts do not enter `pendingFees` and cannot be distributed. See the [FeeManager contract](../smart-contracts/fee-manager.md) page.
 
 **Reentrancy.** Fee collection and distribution involve token transfers. All transfers use `SafeERC20`.
 

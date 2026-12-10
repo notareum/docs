@@ -69,7 +69,7 @@ Role definitions are on the [Governance](governance.md#access-control-roles) pag
 | FeeManager | `setBurnRate`, `setTreasuryRate` | `ROLE_PROTOCOL_ADMIN` |
 | FeeManager | `collectFee`, `distributeFees` | `ROLE_OPERATOR` |
 
-> **Specified, not yet implemented.** Some rows describe the specification ahead of the reference contracts. `setConformanceGate` is still assigned to `ROLE_PROTOCOL_ADMIN` (there is no `ROLE_GATE_ADMIN`). `setRequestTimeout`, `resolveReport`, and `dismissReport` do not exist yet. `collectFee` and `distributeFees` are mapped to `ROLE_OPERATOR` in the access manager, but the fee manager does not yet apply the restriction to them.
+> **Specified, not yet implemented.** Some rows describe the specification ahead of the reference contracts. `setConformanceGate` is still assigned to `ROLE_PROTOCOL_ADMIN` (there is no `ROLE_GATE_ADMIN`). `setRequestTimeout`, `resolveReport`, and `dismissReport` do not exist yet.
 
 ## Threat model
 
