@@ -36,14 +36,14 @@ Notareum is an open protocol for sharing blockchain resources as verified `.nota
 
 If you are looking for the documentation itself, read it at **[docs.notareum.com](https://docs.notareum.com)**. This README is for people who want to edit it.
 
-> **Coverage.** The pages currently describe protocol v1.0. The v1.1 draft, which introduces the binary container and minting, is specified in the [protocol repository](https://github.com/notareum/protocol/tree/main/v1.1) and documented for developers in the [TypeScript SDK README](https://github.com/notareum/notareum-ts-sdk#readme). It has not been written up here yet.
+> **Coverage.** The pages describe [protocol v1.1](https://github.com/notareum/protocol/tree/main/v1.1), which is still a draft: the binary container, minting through the Conformance Gate, and social verification of a minted file. The TypeScript SDK pages cover SDK 2.x, which implements that draft. The Python and Rust SDK pages document those SDKs as they are, and they still implement v1.0. Where the specification is ahead of the reference contracts, the page says so, and no contract addresses are published.
 
 ## What is in the docs
 
 | Section | Directory | Covers |
 | --- | --- | --- |
 | Getting Started | [`getting-started/`](./getting-started) | What Notareum is, why it exists, and a quick start |
-| Protocol | [`protocol/`](./protocol) | The `.nota` format, registry, verification engine, validators, staking, slashing, disputes, fees, governance, security |
+| Protocol | [`protocol/`](./protocol) | The `.nota` format, minting and the Conformance Gate, registry, verification engine, validators, staking, slashing, disputes, fees, governance, security |
 | Token | [`token/`](./token) | NOTA, tokenomics, veNOTA, distribution |
 | SDKs | [`sdks/`](./sdks) | TypeScript, Python, and Rust: getting started, `.nota` files, registry, API reference |
 | Guides | [`guides/`](./guides) | Task-oriented walkthroughs: your first `.nota` file, registering a resource, requesting verification, becoming a validator, governance, integration |
