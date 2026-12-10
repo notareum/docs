@@ -1,109 +1,173 @@
 # Requesting Verification
 
-Registration puts a resource on-chain. Verification elevates it from "registered" to "attested by validators", giving consumers a protocol-level signal that the resource is legitimate at a specified trust level. This guide walks through the three verification levels, their fees, and the end-to-end request flow.
+Every `.nota` file is registered when it is minted. That is registry verification: the content passed the Conformance Gate, and anyone can confirm the file against the registry. It says the file is well formed and signed. It does not say the content is true.
+
+**Social verification** is the optional second stage. You submit a minted file to the Verification Engine, independent staked validators check it, and if a quorum approves, the file's status becomes `VERIFIED`. This guide covers the three levels, what validators check, and the request flow under protocol v1.1 (draft).
+
+Examples use the TypeScript SDK 2.x and reuse `provider`, `signer`, `contracts`, and `ntm` from the [Quick Start](../getting-started/quickstart.md).
 
 ## The three levels
 
-| Level | On-chain value | Who attests | Quorum | Typical use |
-|-------|----------------|-------------|--------|-------------|
-| BASIC | 0 | Any active validator | 3 of 5 | Personal wallets, small dApps |
-| ENHANCED | 1 | Professional+ validators | 5 of 7 | Merchant payouts, DAO treasury subset |
-| INSTITUTIONAL | 2 | Enterprise+ validators (KYC'd) | 7 of 9 | Exchange deposit wallets, custodians |
+| Level | On-chain value | Quorum | Approval threshold | Fee |
+|-------|----------------|--------|--------------------|-----|
+| `BASIC` | 0 | 3 validators | 67% | 100 NOTA |
+| `ENHANCED` | 1 | 7 validators | 75% | 500 NOTA |
+| `INSTITUTIONAL` | 2 | 15 validators | 75% | 2,000 NOTA |
 
-Fees scale with level: governance sets the exact amounts via the `FeeManager`; see [Fee Model](../protocol/fee-model.md) for current values. All fees are denominated in `NOTA`.
+Any active validator can attest at any level. The levels differ in how many validators must vote and how many of them must approve. The checks are the same at every level; a higher level puts more independent, staked parties behind the result.
 
-## When to request which
+## What validators check
 
-- **BASIC** is appropriate for most self-custody wallets and public contracts where the operator wants a cheap, fast trust signal.
-- **ENHANCED** raises the evidence bar. Expect validators to perform additional checks: on-chain behavioral analysis, proof of ownership, recent activity thresholds.
-- **INSTITUTIONAL** is for regulated entities. Validators at this level typically require off-chain KYC documents delivered through a side channel and hold operators to periodic re-verification.
+Validators rebuild the file from its mint event and approve only if all of the following hold. These are the questions the gate cannot answer.
+
+| Check | Requirement |
+|---|---|
+| Conformance | The file parses under the strict reader rules, and its metadata is valid for its type. |
+| Identifier | The identifier is valid for its chain, including chain-native checksums the gate cannot evaluate. |
+| Existence | The resource exists: the contract is deployed, the transaction is mined, the token is minted, the CID resolves. |
+| Control | If the file's control proof is `CLAIMED`, evidence establishes the issuer's association with the resource: a native control proof in the metadata, a contract's deployer or owner, a transaction's sender, a token's current owner. |
+| Identity | The name and issuer name do not impersonate another entity. |
+| Safety | The resource is not known to be a phishing address, a drainer contract, or a counterfeit of another asset. |
+
+If your file is `CLAIMED`, the control check is where a request most often fails. Make the evidence easy to find before you pay the fee.
+
+## When a request is allowed
+
+A request can be opened for a file only when all of these hold:
+
+- Its status is `REGISTERED`.
+- It has not expired.
+- It is the issuer's current file for the resource. A superseded file cannot be verified.
+- The resource's canonical slot is free, or is held by a file from the same issuer.
+
+The last condition means a resource has at most one verified file at a time. If another issuer's file is already `VERIFIED` for the same resource, you cannot open a competing request. The route for a rightful issuer who finds the slot wrongly occupied is a content report against the occupying file (see [Dispute Resolution](../protocol/dispute-resolution.md)).
+
+Any account may submit and pay for a request. It does not have to be the issuer.
 
 ## The flow
 
 ```mermaid
 sequenceDiagram
-    participant Owner
-    participant VerificationEngine
-    participant Validator1
-    participant Validator2
-    participant Validator3
-    Owner->>VerificationEngine: requestVerification(resourceId, level)
-    Note right of VerificationEngine: Deducts fee in NOTA
-    VerificationEngine-->>Validator1: event VerificationRequested
-    VerificationEngine-->>Validator2: event VerificationRequested
-    VerificationEngine-->>Validator3: event VerificationRequested
-    Validator1->>VerificationEngine: submitAttestation(approved=true)
-    Validator2->>VerificationEngine: submitAttestation(approved=true)
-    Validator3->>VerificationEngine: submitAttestation(approved=true)
-    Note right of VerificationEngine: Quorum reached
-    VerificationEngine->>VerificationEngine: update verificationLevel on NotaRegistry
-    VerificationEngine-->>Owner: event VerificationApproved
+    participant Requester
+    participant Engine as VerificationEngine
+    participant Registry as NotaRegistry
+    participant Validators
+    Requester->>Engine: requestVerification(notaId, level)
+    Note right of Engine: Pulls the fee in NOTA
+    Engine->>Registry: status PENDING
+    Engine-->>Validators: event VerificationRequested
+    loop Until quorum is reached
+        Validators->>Engine: submitAttestation(notaId, approved)
+    end
+    alt Approved
+        Engine->>Registry: setVerified(notaId, level)
+        Engine->>Validators: fee split among approvers
+    else Rejected
+        Engine->>Registry: status REGISTERED
+        Engine->>Requester: 50% of the fee refunded
+    end
+    Engine-->>Requester: event VerificationResolved
 ```
 
-## Prerequisites
+## Step 1: Check that the file can be verified
 
-- The resource must already be registered on-chain (see [Registering a Resource](registering-a-resource.md)).
-- Your account must hold enough NOTA to pay the level's fee, plus enough native gas for the transaction.
-- The `VerificationEngine` must be approved as a NOTA spender for at least the fee amount.
+```typescript
+const notaId = "0x..."; // the file's notaId, from the mint result
 
-## Step 1: Check the fee
+if (!(await ntm.registry.isVerifiable(notaId))) {
+  throw new Error("This file cannot be submitted for social verification right now.");
+}
+```
+
+`isVerifiable` evaluates the four conditions above.
+
+## Step 2: Check the fee
 
 ```typescript
 import { VerificationLevel } from "@notareum/sdk";
+import { formatUnits } from "ethers";
 
-const fee = await ntm.verification.getVerificationFee(VerificationLevel.ENHANCED);
-console.log(`Enhanced fee: ${fee} NOTA wei`);
+const level = VerificationLevel.ENHANCED;
+const fee = await ntm.verification.getVerificationFee(level);
+console.log(`Fee: ${formatUnits(fee, 18)} NOTA`); // 500.0
 ```
 
-## Step 2: Approve NOTA
+## Step 3: Approve NOTA
+
+The Verification Engine pulls the fee from the requester, so approve it first.
 
 ```typescript
 import { Contract } from "ethers";
 
 const nota = new Contract(
   contracts.notaToken,
-  ["function approve(address,uint256) returns (bool)"],
-  signer
+  ["function approve(address spender, uint256 amount) returns (bool)"],
+  signer,
 );
-await (await nota.approve(contracts.verificationEngine, fee)).wait();
+await (await nota.approve(ntm.verification.address, fee)).wait();
 ```
 
-## Step 3: Request verification
+## Step 4: Request verification
 
 ```typescript
-const txHash = await ntm.verification.requestVerification(
-  resourceId,
-  VerificationLevel.ENHANCED
-);
+const txHash = await ntm.verification.requestVerification(notaId, level);
+await provider.waitForTransaction(txHash);
 console.log("Verification requested:", txHash);
 ```
 
-The `VerificationRequested` event is emitted and a numeric `requestId` is assigned. Validators pick up the event, evaluate the resource against the level's policy, and submit `submitAttestation(resourceId, approved)` transactions.
+The file's status becomes `PENDING`, and the engine emits `VerificationRequested` with a numeric `requestId`. Only one request can be open per file. While a file is `PENDING` its issuer can neither revoke it nor supersede it.
 
-## Step 4: Track progress
-
-```typescript
-const req = await ntm.verification.getVerificationRequest(requestId);
-console.log(req.status, req.approvalCount, req.rejectionCount);
-```
-
-`VerificationStatus` values are `PENDING` (0), `APPROVED` (1), `REJECTED` (2), `EXPIRED` (3). On approval, the registry's `verification_level` for the resource ID is updated atomically.
-
-## Step 5: Confirm elevation on the registry
+## Step 5: Track progress
 
 ```typescript
-const info = await ntm.registry.getResource(resourceId);
-console.log("Verified level:", info.verificationLevel);
+const counts = await ntm.verification.getAttestations(notaId);
+console.log(counts.requestId, counts.approvals, counts.rejections);
 ```
 
-This is what third-party wallets and explorers read. Once it changes, every consumer sees the same elevated level without needing any side channel.
+`getAttestations` reports the file's open request. Once the request resolves there is no open request and `requestId` is 0. To look at a resolved request, keep the `requestId` and call `ntm.verification.getVerificationRequest(requestId)`.
 
-## If the request is rejected
+## Step 6: Confirm the result on the registry
 
-If the rejection count reaches quorum first, the level does not change and the fee is partially refunded per the `FeeManager` policy. Common causes: tampered `.nota` file, insufficient evidence at the requested level, conflict with existing registrations. See [Dispute Resolution](../protocol/dispute-resolution.md) to challenge an outcome.
+```typescript
+import { NotaStatus } from "@notareum/sdk";
+
+const record = await ntm.registry.getNota(notaId);
+
+if (record?.status === NotaStatus.VERIFIED) {
+  console.log("Socially verified at level", VerificationLevel[record.level]);
+}
+```
+
+The registry record is what every wallet and explorer reads. When the status is `VERIFIED`, the file is also the **canonical** file for its resource: `ntm.registry.canonicalOf(resourceId)` returns it.
+
+## How a request resolves
+
+A request resolves as soon as the number of votes reaches the quorum. It is approved if the share of approvals meets the threshold.
+
+- **Approved.** The file becomes `VERIFIED` at the requested level and canonical for its resource. The full fee is divided equally among the validators who approved.
+- **Rejected.** The file returns to `REGISTERED`. Half of the fee is refunded to the requester, and the other half goes to the fee manager. You can fix what was wrong, usually by minting a successor, and request again.
+- **Slot taken meanwhile.** Two issuers can have requests open for the same resource at once. The first to be approved takes the canonical slot. The other is settled as not verified, with the rejection refund.
+
+A request that validators never complete does not stay open forever.
+
+> **Specified, not yet implemented.** The specification gives every request a deadline of `requestTimeout` (7 days initially). After it, attestations are refused and anyone may call `expireRequest`, which returns the file to `REGISTERED` and refunds the fee in proportion to the attestations that were not delivered. The reference contracts and the SDK do not implement request expiry yet: a request there stays open until it reaches quorum.
+
+## Raising the level
+
+A file's level is fixed by the request that verified it. To move from Basic to Enhanced, mint a successor and request verification of the successor at the higher level. The earlier file stays `VERIFIED` and canonical until the successor is verified, so the resource is never without a verified file during the change.
+
+## After verification
+
+Verification is of specific content at a point in time. A contract can be upgraded and an address can be compromised afterwards. Two things follow:
+
+- Use `expiresAt` when you mint to bound how long a file should be relied on.
+- A verified file can be challenged at any time through a content report. If the report is upheld, the file is revoked, and the validators who approved it can then be disputed.
+
+> **Specified, not yet implemented.** Content reports (`reportNota` and its resolution functions) are part of the v1.1 specification. The reference `NotareumSlashingManager` contract and the SDK do not implement them yet.
 
 ## Next steps
 
-- [Validator Network](../protocol/validator-network.md)
 - [Verification Engine protocol page](../protocol/verification-engine.md)
+- [Validator Network](../protocol/validator-network.md)
 - [Becoming a Validator](becoming-a-validator.md) to attest yourself
+- [Fee Model](../protocol/fee-model.md)
