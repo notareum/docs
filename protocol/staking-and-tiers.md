@@ -57,8 +57,15 @@ Incremental staking from existing validators adds to `stakedAmount` and may upgr
 **TypeScript:**
 
 ```typescript
+import { Contract } from "ethers";
+import { NotareumNOTATokenABI } from "@notareum/sdk";
+
 const amount = 50_000n * 10n ** 18n;
-await ntm.staking.approveNota(amount);
+
+// The staking contract pulls the tokens, so approve it first.
+const nota = new Contract(contracts.notaToken, NotareumNOTATokenABI, signer);
+await (await nota.approve(ntm.staking.address, amount)).wait();
+
 await ntm.staking.stake(amount);
 
 const info = await ntm.staking.getValidatorInfo(address);
@@ -75,7 +82,7 @@ Unstaking takes 14 days. `UNBONDING_PERIOD = 14 days = 1,209,600 seconds`.
 function requestUnstake(uint256 amount) external;
 ```
 
-* `amount` MUST be <= current `stakedAmount`.
+* `amount` must not exceed the current `stakedAmount`.
 * `stakedAmount` is immediately reduced and tier is recalculated.
 * An `UnbondingRequest` is created with `releaseTime = now + 14 days`.
 
@@ -109,7 +116,7 @@ The staking contract tracks `rewardsAccrued` per validator. Claim via:
 function claimRewards() external;
 ```
 
-This transfers `rewardsAccrued` NOTA to the caller and resets the balance to 0. In v1.0, fee distribution from the Verification Engine splits fees equally among approving validators on each resolution. Future versions may apply tier reward multipliers or weight by recent attestation volume.
+This transfers `rewardsAccrued` NOTA to the caller and resets the balance to 0. Fee distribution from the Verification Engine splits each fee equally among the approving validators on resolution. Future versions may apply tier reward multipliers or weight by recent attestation volume.
 
 ## Slashing
 
@@ -152,7 +159,7 @@ struct UnbondingRequest {
 
 ## Security considerations
 
-**Unbonding window vs slashing.** The 14-day window prevents fast exit after misbehavior. The SlashingManager can slash from `stakedAmount` during the unbonding window. In v1.0, tokens already in the unbonding queue are not slashable; future versions may extend slashing to cover them.
+**Unbonding window vs slashing.** The 14-day window prevents fast exit after misbehavior. The SlashingManager can slash from `stakedAmount` during the unbonding window. Tokens already in the unbonding queue are not slashable; future versions may extend slashing to cover them.
 
 **Tier downgrade.** When stake drops below a tier threshold (from slashing or unstaking), tier downgrades immediately. Daily limits and reward multipliers shift accordingly. This discourages gradual withdrawal strategies.
 

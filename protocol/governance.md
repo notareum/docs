@@ -1,10 +1,12 @@
 # Governance
 
-Notareum governance is designed to transition from foundation stewardship to full community ownership over three years. The native mechanism is vote-escrowed NOTA (veNOTA): locking NOTA for longer periods grants proportionally greater voting power, aligning governance with long-term commitment rather than short-term token holdings. This page covers the NOTA token properties, the veNOTA lock mechanism, governable parameters, and the progressive decentralization roadmap.
+Notareum governance is designed to move from foundation stewardship to community ownership over three years. The native mechanism is vote-escrowed NOTA (veNOTA): locking NOTA for longer periods grants proportionally greater voting power, which ties governance to long-term commitment. This page covers the NOTA token properties, the veNOTA lock mechanism, governable parameters, access control roles, and the decentralization roadmap, as of protocol v1.1 (draft).
+
+The token, veNOTA, allocation, and roles 0 through 6 are carried over from v1.0 unchanged. v1.1 adds the parameters and restricted functions that come with minting, the Conformance Gate, and content reports.
 
 ## NOTA token
 
-The `NotareumNOTAToken` is an ERC-20 token with votes, permit, and burnable extensions.
+`NotareumNOTAToken` is an ERC-20 token with votes, permit, and burnable extensions.
 
 | Property | Value |
 |---|---|
@@ -14,7 +16,7 @@ The `NotareumNOTAToken` is an ERC-20 token with votes, permit, and burnable exte
 | Initial supply | 1,000,000,000 NOTA |
 | Extensions | ERC20Votes, ERC20Permit, ERC20Burnable, ERC20Pausable |
 
-The initial supply is minted to the deployer at construction. Additional minting is possible via `mint(address, uint256)` restricted to `ROLE_OPERATOR`, enabling goal-oriented distribution tied to KPIs. See [$NOTA Token](../token/nota-token.md) for the full economic design.
+The initial supply is minted to the deployer at construction. Additional token minting is possible through `mint(address, uint256)`, restricted to `ROLE_OPERATOR`, for goal-oriented distribution tied to KPIs. (This is the token's own `mint`, unrelated to minting a `.nota` file on the registry.) See [$NOTA Token](../token/nota-token.md) for the economic design.
 
 ## veNOTA vote-escrow
 
@@ -46,8 +48,8 @@ flowchart LR
 function createLock(uint256 amount, uint256 duration) external returns (uint256 tokenId);
 ```
 
-* `amount`: NOTA to lock (MUST be > 0).
-* `duration`: lock duration in seconds (91 days to 1,461 days).
+* `amount`: NOTA to lock, greater than 0.
+* `duration`: lock duration in seconds, from 91 days to 1,461 days.
 * Returns an ERC-721 token ID representing the lock position.
 
 ### Voting power formula
@@ -58,29 +60,15 @@ Voting power decays linearly as the lock approaches expiry:
 votingPower(tokenId) = amount * timeRemaining * MAX_MULTIPLIER / MAX_DURATION
 ```
 
-Where `timeRemaining = lockEnd - block.timestamp` (0 if expired). At maximum lock (1,461 days): `votingPower = amount * 10`. At minimum lock (91 days): `votingPower ≈ amount * 0.062`. At expiry: `votingPower = 0`.
+`timeRemaining` is `lockEnd - block.timestamp`, or 0 once expired. At the maximum lock (1,461 days) voting power is `amount * 10`. At the minimum lock (91 days) it is `amount * 91 * 10 / 1461`, about `amount * 0.62`. At expiry it is 0.
 
 ### Managing lock positions
 
-* `increaseLockAmount(tokenId, amount)`: Add more NOTA to an existing lock.
-* `extendLock(tokenId, newDuration)`: Extend lock end time. New end MUST be later than current.
-* `withdraw(tokenId)`: Withdraw NOTA after lock expiry. Burns the NFT.
+* `increaseLockAmount(tokenId, amount)`: add more NOTA to an existing lock.
+* `extendLock(tokenId, newDuration)`: extend the lock end time. The new end must be later than the current one.
+* `withdraw(tokenId)`: withdraw NOTA after the lock expires. Burns the NFT.
 
-Only the NFT owner may modify or withdraw a position.
-
-### Example
-
-```typescript
-const amount = 100_000n * 10n ** 18n;
-const duration = 365 * 24 * 60 * 60;  // 1 year in seconds
-
-await ntm.governance.approveNotaForLock(amount);
-const tokenId = await ntm.governance.createLock(amount, duration);
-const votingPower = await ntm.governance.getVotingPower(tokenId);
-console.log("Voting power:", votingPower);
-
-await ntm.governance.extendLock(tokenId, 2 * 365 * 24 * 60 * 60);  // extend to 2 years
-```
+Only the NFT owner may modify or withdraw a position. See the [TypeScript SDK governance page](../sdks/typescript/governance.md) for code.
 
 ## Governance parameters
 
@@ -88,56 +76,95 @@ Parameters are organized into three categories by sensitivity.
 
 ### Category A: Critical
 
-Require veNOTA supermajority plus a timelock. Include quorum sizes, approval thresholds, minimum stake requirements per tier, unbonding period duration, and maximum burn rate. These are the parameters that define the security model of the protocol.
+Require a veNOTA supermajority plus a timelock.
+
+* Quorum sizes and approval thresholds for social verification
+* Minimum stake requirements per tier
+* Unbonding period duration
+* Maximum burn rate
+* Replacement of the Conformance Gate (`setConformanceGate`), which changes the ruleset every future mint must pass
 
 ### Category B: Economic
 
-Require veNOTA majority. Include active burn rate, treasury rate, alias registration fee, and verification fees per level. These control the token economics and protocol revenue.
+Require a veNOTA majority.
+
+* Active burn rate and treasury rate
+* Alias registration fee (`aliasFee`)
+* Verification fees per level
+* Mint fee (`mintFee`, capped by the constant `MAX_MINT_FEE` of 10 NOTA)
+* Maximum metadata size accepted by the gate (`maxMetadataBytes`, never above the format limit of 32,768 bytes)
+* Social verification request timeout (`requestTimeout`, between 1 and 30 days)
 
 ### Category C: Operational
 
-Require `ROLE_PROTOCOL_ADMIN`. Include treasury address, burn address, fee collector address, and contract pause/unpause. These are administrative parameters requiring fast execution.
+Require `ROLE_PROTOCOL_ADMIN`.
+
+* Treasury address, burn address, fee collector address
+* Removal of denylist entries
+
+Pausing and unpausing contracts is restricted to `ROLE_PAUSER`.
+
+Denylist additions are made by `ROLE_SLASHING_ARBITRATOR` as the outcome of an upheld [content report](dispute-resolution.md#content-reports), or by `ROLE_PROTOCOL_ADMIN`. Every addition and removal emits an event.
+
+## Replacing the Conformance Gate
+
+Replacing the [gate](minting-and-conformance-gate.md) changes what content can exist as a `.nota` file, so `setConformanceGate` takes effect only after a delay of at least 7 days (`GATE_REPLACEMENT_DELAY`).
+
+With OpenZeppelin `AccessManager`, a delay belongs to a role grant, not to a function. Putting the delay on `ROLE_PROTOCOL_ADMIN` would hold every fee and parameter change for a week. The function therefore has a role of its own:
+
+* `setConformanceGate` is the only function assigned to `ROLE_GATE_ADMIN`.
+* Every grant of `ROLE_GATE_ADMIN` carries an execution delay of at least 7 days. A replacement is scheduled, is public for the whole delay, and is executed afterwards.
+* The role's grant delay is also at least 7 days, so a newly added member cannot act sooner than an existing one.
+* The new gate's source is published and verified before the replacement is scheduled.
+* A new ruleset applies only to mints after it takes effect, and never relaxes the Content Safety Rules or the signature requirement.
+
+`ROLE_ADMIN` can reassign any function to another role, so this guarantee is only as strong as the delay on `ROLE_ADMIN`. Before mainnet, `ROLE_ADMIN` must be held behind an execution delay of at least the same length. Pausing is unaffected: `ROLE_PAUSER` acts immediately, and a paused registry mints nothing while a corrected gate waits out its delay.
+
+> **Specified, not yet implemented.** `ROLE_GATE_ADMIN` does not exist in the reference `NotareumAccessManager`. There, `setConformanceGate` is assigned to `ROLE_PROTOCOL_ADMIN` and carries no dedicated delay.
 
 ## Access control roles
 
-All privileged operations are gated through `NotareumAccessManager` with seven named roles.
+All privileged operations are gated through `NotareumAccessManager`, which extends OpenZeppelin `AccessManager`.
 
 | Role ID | Name | Description |
 |---|---|---|
 | 0 | `ROLE_ADMIN` | Root admin; manages all roles |
-| 1 | `ROLE_PROTOCOL_ADMIN` | Protocol configuration |
+| 1 | `ROLE_PROTOCOL_ADMIN` | Protocol configuration: fees, limits, resource types, denylist removals |
 | 2 | `ROLE_FEE_MANAGER` | Fee collection and distribution |
-| 3 | `ROLE_SLASHING_ARBITRATOR` | Dispute resolution |
+| 3 | `ROLE_SLASHING_ARBITRATOR` | Resolves and dismisses disputes and content reports; adds denylist entries |
 | 4 | `ROLE_TREASURY` | Treasury management |
-| 5 | `ROLE_PAUSER` | Emergency pause |
-| 6 | `ROLE_OPERATOR` | Verification engine, staking record keeping |
+| 5 | `ROLE_PAUSER` | Emergency pause across all contracts |
+| 6 | `ROLE_OPERATOR` | Contract-to-contract calls: the Verification Engine and Slashing Manager changing a file's status, staking record keeping |
+| 7 | `ROLE_GATE_ADMIN` | Replaces the Conformance Gate, and nothing else. Specified; not yet in the reference contracts |
 
 ## Progressive decentralization
 
 Governance follows a three-phase roadmap.
 
-**Year 1: Foundation Leadership.** Foundation multisig holds `ROLE_ADMIN` and `ROLE_PROTOCOL_ADMIN`. veNOTA voting is used for signaling and non-binding community feedback. Core contracts are audited and deployed.
+**Year 1: Foundation Leadership.** A foundation multisig holds `ROLE_ADMIN` and `ROLE_PROTOCOL_ADMIN`. veNOTA voting is used for signaling and non-binding community feedback.
 
-**Year 2: Hybrid Governance.** `ROLE_PROTOCOL_ADMIN` operations require a passing veNOTA governance vote followed by Foundation multisig execution. Category B parameters are governed on-chain. Community earns influence as token distribution broadens.
+**Year 2: Hybrid Governance.** `ROLE_PROTOCOL_ADMIN` operations require a passing veNOTA vote followed by foundation multisig execution. Category B parameters are governed on-chain.
 
-**Year 3+: Full Decentralization.** Community-elected councils hold administrative roles. A Governor contract holds `ROLE_PROTOCOL_ADMIN`. Foundation retains only an emergency multisig veto. All Category A and B changes flow through community governance.
+**Year 3+: Full Decentralization.** Community-elected councils hold administrative roles. A Governor contract holds `ROLE_PROTOCOL_ADMIN`. The foundation retains only an emergency multisig veto.
 
 ## Timelock
 
-All governance-controlled Category A and B parameter changes SHOULD be subject to a minimum 48-hour timelock before execution. This gives the community time to review and coordinate responses to potentially harmful governance proposals before they take effect.
+All governance-controlled Category A and B parameter changes should be subject to a timelock of at least 48 hours before execution, so that the community can review a proposal and respond before it takes effect. Gate replacement has its own, longer delay as described above.
 
 ## Security considerations
 
-**Plutocracy risk.** The 10x multiplier for long-term lockers gives disproportionate power to whale stakers. The protocol SHOULD implement voter participation thresholds and quorum minimums.
+**Plutocracy risk.** The 10x multiplier for long-term lockers gives large lockers disproportionate power. The protocol should implement voter participation thresholds and quorum minimums.
 
-**Governance attack window.** The 14-day unbonding period limits how quickly an attacker can acquire then exit validator stake after a governance attack. Lock periods from 91 days to 1,461 days further commit voting capital.
+**Governance attack window.** The 14-day unbonding period limits how quickly an attacker can acquire and then exit validator stake after a governance attack. Lock periods from 91 days to 1,461 days further commit voting capital.
 
-**Timelock.** All Category A and B changes SHOULD have a minimum 48-hour timelock before execution.
+**Control of the mint boundary.** Whoever controls gate replacement and the denylist controls which content can be minted. See [T10 in the threat model](security.md#threat-model).
 
 ## Related pages
 
 * [$NOTA Token](../token/nota-token.md) for the token overview
 * [veNOTA](../token/venota.md) for lock mechanics and examples
 * [Fee Model](fee-model.md) for governable fee parameters
+* [Minting and the Conformance Gate](minting-and-conformance-gate.md) for rulesets
 * [Security](security.md) for the governance threat model
+* [AccessManager contract](../smart-contracts/access-manager.md)
 * [Participating in Governance guide](../guides/participating-in-governance.md)

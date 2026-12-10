@@ -1,73 +1,214 @@
 # Security
 
-This page describes the Notareum Protocol's security model: the threats it defends against, the cryptographic guarantees it provides, and the economic mechanisms that align validator behaviour with honest verification.
+This page describes the Notareum Protocol's security model as of protocol v1.1 (draft): the contract architecture, access control, the threats the protocol is designed against, and the emergency procedures. v1.1 adds two attack surfaces to those of v1.0. The protocol now decides on-chain which content may exist as a `.nota` file, and it ships a binary file format that wallets will parse from untrusted sources.
 
-## Threat model
+## What the protocol guarantees, and what it does not
 
-The protocol is designed to resist the following attacks:
+* **Admission control.** No content becomes a `.nota` file without passing the [Conformance Gate](minting-and-conformance-gate.md), and readers re-apply the same rules when parsing.
+* **Honest states.** A reader never presents a file as registered before checking the registry, and never presents a registered file as socially verified.
+* **Economic security.** Validators stake NOTA, and a false attestation can cost 25% to 75% of that stake.
+* **Access control.** Every privileged operation is gated through `NotareumAccessManager` with named roles.
+* **Emergency stop.** Every contract can be paused by `ROLE_PAUSER`.
 
-1. **Resource spoofing**: an attacker registers a resource under a forged owner. Defended by signature-based ownership proofs and validator attestation.
-2. **Sybil attacks**: a single entity creates many validator identities. Defended by stake-weighted voting and minimum tier thresholds.
-3. **Validator collusion**: validators coordinate to attest maliciously. Defended by slashing and dispute resolution with economic penalties.
-4. **Replay attacks**: old `.nota` files resubmitted as new. Defended by on-chain registry uniqueness and per-resource chain ID binding.
-5. **Front-running**: a third party watches a pending registration and races to claim it first. Defended by commit-reveal patterns (for alias registration) and deterministic resource ID derivation.
-6. **Governance capture**: a minority accumulates enough voting power to push hostile proposals. Defended by veNOTA time-locking, which requires sustained commitment for voting power.
+The gate does not decide whether content is true. A file that has only been minted is `REGISTERED`, which means it is well-formed, inert, and signed by its issuer. Only `VERIFIED` means staked validators have checked it. Integrations must never describe a registered file as safe.
+
+## Contract architecture
+
+**Core**
+
+* `NotareumNotaRegistry`: minting, file records, succession, and aliases
+* `NotareumConformanceGate`: on-chain validation of content at mint (replaceable; versioned by ruleset)
+* `NotareumVerificationEngine`: social verification lifecycle and consensus
+* `NotareumAccessManager`: role-based access control
+
+**Token**
+
+* `NotareumNOTAToken`: ERC-20 with votes, permit, and pause
+* `NotareumVeNOTA`: ERC-721 vote-escrow
+
+**Economics**
+
+* `NotareumValidatorStaking`: validator staking and tier management
+* `NotareumFeeManager`: fee collection and distribution
+
+**Dispute**
+
+* `NotareumSlashingManager`: validator disputes and content reports
+
+Every contract with privileged functions extends `AccessManaged` and delegates authorization to the central `NotareumAccessManager`. The Conformance Gate is stateless and has no privileged functions; it is replaced, not reconfigured.
 
 ## Cryptographic primitives
 
 | Primitive | Algorithm | Purpose |
-|-----------|-----------|---------|
-| Signature | ECDSA secp256k1 (EIP-191) | Prove resource ownership |
-| Hash | keccak256 | Resource ID derivation, content addressing |
-| Address derivation | keccak256 last 20 bytes of pubkey | Standard Ethereum address |
-| Packed encoding | `abi.encodePacked(uint8, uint256, bytes)` | Resource ID input canonicalisation |
+|---|---|---|
+| Issuer signature | EIP-712 typed data, ECDSA secp256k1 with low `s`; ERC-1271 for contract accounts | Prove that `issuer.account` signed the whole content layer |
+| File identity | `keccak256` EIP-712 digest under the registry's domain | `notaId`; binds a file to one registry on one chain |
+| Resource identity | `keccak256(abi.encodePacked(uint8, uint256, bytes))` | `resourceId` |
+| Integrity | CRC-32 per object, `keccak256` digest per trailer | Detect corruption and truncation; not authentication |
 
-All signatures use the standard `personal_sign` framing: `keccak256("\x19Ethereum Signed Message:\n" + len + message)`. This makes every `.nota` file verifiable in any Ethereum-compatible wallet without custom tooling.
+v1.0 signed a string built from part of the file with EIP-191 `personal_sign`. That scheme is removed. The EIP-712 signature covers every field, and a wallet shows the issuer the structured fields they are signing.
 
-## Economic security
+## Access control
 
-The protocol's trust model rests on three economic mechanisms:
+Role definitions are on the [Governance](governance.md#access-control-roles) page. Function-level permissions are configured by `configureAllPermissions()`:
 
-```mermaid
-flowchart LR
-    Stake[Validator stakes NOTA] --> Attest[Attests to resources]
-    Attest --> Reward{Correct?}
-    Reward -->|Yes| Earn[Earn fee share]
-    Reward -->|No| Slash[Stake slashed]
-    Slash --> Burn[Portion burned]
-    Slash --> Pay[Portion pays disputer]
-```
+| Contract | Function | Required role |
+|---|---|---|
+| NOTAToken | `mint`, `burn` | `ROLE_OPERATOR` |
+| NOTAToken, VeNOTA | `pause` / `unpause` | `ROLE_PAUSER` |
+| ValidatorStaking | `slash` | `ROLE_SLASHING_ARBITRATOR` |
+| ValidatorStaking | `accrueRewards`, `recordVerification` | `ROLE_OPERATOR` |
+| NotaRegistry | `setStatus`, `setVerified` | `ROLE_OPERATOR` |
+| NotaRegistry | `setAliasFee`, `setMintFee`, `setMaxMetadataBytes` | `ROLE_PROTOCOL_ADMIN` |
+| NotaRegistry | `setConformanceGate` | `ROLE_GATE_ADMIN` (7-day execution delay) |
+| NotaRegistry | `denyResource`, `denyIssuer` (add only) | `ROLE_SLASHING_ARBITRATOR` |
+| NotaRegistry | `setDenied`, `setIssuerDenied` (add and remove) | `ROLE_PROTOCOL_ADMIN` |
+| VerificationEngine | `setFeeManager`, `setRequestTimeout` | `ROLE_PROTOCOL_ADMIN` |
+| SlashingManager | `resolveDispute`, `dismissDispute` | `ROLE_SLASHING_ARBITRATOR` |
+| SlashingManager | `resolveReport`, `dismissReport` | `ROLE_SLASHING_ARBITRATOR` |
+| FeeManager | `setBurnRate`, `setTreasuryRate` | `ROLE_PROTOCOL_ADMIN` |
+| FeeManager | `collectFee`, `distributeFees` | `ROLE_OPERATOR` |
 
-**Validator staking**: validators must stake NOTA to participate. Tier determines daily verification capacity. Higher tiers command more influence but also more slashable capital. See [Staking and Tiers](staking-and-tiers.md).
+> **Specified, not yet implemented.** Some rows describe the specification ahead of the reference contracts. `setConformanceGate` is still assigned to `ROLE_PROTOCOL_ADMIN` (there is no `ROLE_GATE_ADMIN`). `setRequestTimeout`, `resolveReport`, and `dismissReport` do not exist yet. `collectFee` and `distributeFees` are mapped to `ROLE_OPERATOR` in the access manager, but the fee manager does not yet apply the restriction to them.
 
-**Slashing**: malicious or negligent attestation triggers automatic stake reduction. Severe violations result in full stake burn plus exclusion from the validator set. See [Slashing](slashing.md).
+## Threat model
 
-**Dispute resolution**: any user can challenge a verification decision by posting a NOTA bond. Successful disputes slash the malicious validators and reward the disputer. Failed disputes burn the bond. This creates a market for honest verification. See [Dispute Resolution](dispute-resolution.md).
+### T1: Smart contract exploit
 
-## Resource ID security
+**Risk:** reentrancy, logic errors. **Impact:** critical, up to the loss of all staked NOTA.
 
-Resource IDs are derived deterministically from `(resource_type, chain_id, identifier)`:
+* All token transfers use OpenZeppelin `SafeERC20`.
+* Contracts use Solidity 0.8.27, with built-in overflow protection.
+* Independent audits are required before mainnet deployment.
 
-```
-resource_id = keccak256(abi.encodePacked(uint8(type), uint256(chainId), bytes(identifier)))
-```
+### T2: Validator collusion
 
-Two properties follow:
+**Risk:** a quorum of validators colludes to verify a false file. **Impact:** high; a false verification misleads users.
 
-- **Collision resistance**: keccak256 provides 256 bits of security, making accidental collisions infeasible.
-- **Chain binding**: the same identifier on a different chain produces a different resource ID. Cross-chain identity requires explicit registration on each chain.
+* At least 3 validators for a `BASIC` quorum, 15 for `INSTITUTIONAL`.
+* Slash rates of 25% to 75% make coordinated fraud expensive.
+* A reporter reward of 10% of the slash pays for whistleblowing.
+* Daily limits bound high-volume campaigns.
 
-This means implementations in any language must compute identical IDs for identical inputs. The protocol's cross-language test vectors verify this property.
+### T3: Sybil attack on validators
 
-## Audits and disclosure
+**Risk:** an attacker creates many validators with minimal stakes to control a quorum. **Impact:** medium.
 
-All smart contracts undergo third-party security audit before mainnet deployment. Audit reports are published under [resources](../resources/security-disclosure.md).
+* Minimum 10,000 NOTA per validator, so a `BASIC` quorum puts at least 30,000 NOTA at risk.
+* Higher levels require proportionally more capital.
 
-Security vulnerabilities should be reported through the responsible disclosure process at `security@notareum.com`. Valid reports qualify for bounties under the protocol's bug bounty programme.
+### T4: Governance attack
+
+**Risk:** a large holder accumulates veNOTA to pass hostile votes. **Impact:** high.
+
+* A timelock of at least 48 hours is recommended on governance actions.
+* A foundation multisig veto during bootstrapping.
+* The 4-year maximum lock commits attacking capital for years.
+
+### T5: Price manipulation
+
+**Risk:** NOTA price manipulation distorts staking economics. **Impact:** medium.
+
+* Fees are denominated in NOTA, so the protocol depends on no price oracle.
+* Fee amounts are adjustable by governance.
+
+### T6: Denial of service on verification
+
+**Risk:** an attacker floods the engine with requests to exhaust validators' daily limits. **Impact:** medium.
+
+* Fees of 100 to 2,000 NOTA per request make flooding expensive.
+* Daily limits per tier bound the impact.
+* A request that stalls short of quorum expires after `requestTimeout` and is charged for the attestations it drew (specified; see [expiry](verification-engine.md#expiry)).
+
+### T7: Parser differential
+
+**Risk:** two readers interpret the same `.nota` bytes differently, so that a wallet displays one address and a signer or validator sees another. This is the mechanism behind the published signature-spoofing and shadow attacks on signed PDFs. **Impact:** critical.
+
+* One canonical byte representation; every deviation is a rejection, with no lenient mode.
+* Object numbers are never reused and content objects are confined to revision 0, so an appended revision cannot shadow signed content.
+* The content hash is computed over typed values (EIP-712), not over bytes, so no reader's JSON parser takes part in deciding identity.
+* A shared conformance test suite of valid and deliberately malformed files that every SDK must pass before release.
+
+### T8: Conforming but malicious content
+
+**Risk:** a file passes the gate and describes a phishing address, a drainer contract, or an impersonated entity. **Probability:** high. The gate cannot evaluate truth, and minting is open to anyone. **Impact:** high if readers present a registered file as trustworthy; low if they do not.
+
+* `REGISTERED` and `VERIFIED` are distinct states, and readers must present them differently.
+* The [control proof](minting-and-conformance-gate.md#control-proof) distinguishes an address minted by its own key from a claim about someone else's resource.
+* [Content reports](dispute-resolution.md#content-reports) revoke files and populate the denylist.
+* [Display string rules](minting-and-conformance-gate.md#display-string-rules) remove the cheapest attacks, an address or a link inside a name, at mint.
+
+### T9: Forged receipt or rogue registry
+
+**Risk:** an attacker hand-builds a container with a fabricated receipt, or one that names a registry contract the attacker deployed and that reports every file as verified. **Probability:** high; it is trivial to attempt. **Impact:** high if a reader trusts the file's own claims.
+
+* Readers show nothing stronger than "Not confirmed" until they have queried the registry.
+* Readers query only registry deployments on their own pinned list, never an address taken from the file.
+* Annex snapshots are hints and are labelled with their age when shown offline.
+
+### T10: Gate and denylist capture
+
+**Risk:** whoever controls gate replacement or the denylist blocks a legitimate issuer or resource from minting, or installs a gate that admits unsafe content. **Impact:** high.
+
+* Gate replacement has a role of its own with a 7-day execution delay, and the new source must be published first (specified; see [Governance](governance.md#replacing-the-conformance-gate)).
+* A ruleset never relaxes the Content Safety Rules or the signature requirement.
+* Every denylist change is an event; removals require `ROLE_PROTOCOL_ADMIN`.
+* Existing records are never invalidated by a ruleset change.
+
+### T11: Registry spam
+
+**Risk:** an attacker mints large numbers of files to bloat state, pollute indexers, or bury a legitimate issuer's file among look-alikes. **Impact:** medium.
+
+* Every mint costs gas linear in content size, and governance may set a non-zero `mintFee`.
+* An issuer holds at most one open file per resource.
+* Look-alike files are `REGISTERED` and `CLAIMED`. The canonical pointer and verification status are what readers and indexers rank by.
+
+## Privacy
+
+Minting publishes the full content layer and metadata in calldata and event logs. This is permanent and is not undone by revocation. Do not include personal data or anything confidential in a `.nota` file. A private-mint mode, in which the issuer proves conformance without revealing content, is future work.
+
+## Emergency procedures
+
+### Pause
+
+Every protocol contract exposes `pause()`, restricted to `ROLE_PAUSER`. When paused:
+
+* `mint`, `requestVerification`, `submitAttestation`, `stake`, `requestUnstake`, `createLock`, and other state-changing operations revert.
+* Configuration functions, including `setConformanceGate` and the denylist, remain callable, since the incident procedure depends on them.
+* Read operations remain available.
+
+While the registry is paused no `.nota` file can be created. Pausing halts the protocol's primary function and should be as brief as the incident allows.
+
+### Replacing a component
+
+Protocol contracts are not upgradeable; there is no proxy pattern. An emergency fix means deploying new contracts and migrating state.
+
+The Conformance Gate is the one component designed to be replaced. A defect in the gate is fixed by deploying a corrected gate and calling `setConformanceGate`. For an actively exploited defect, the registry is paused for the duration of the delay.
+
+A `notaId` is bound to the registry's address through the EIP-712 domain. Migrating the registry to a new address therefore changes the identity of every file. Any registry migration must carry forward a mapping from old to new `notaId` and is treated as a major protocol version.
+
+## Before mainnet
+
+The specification requires, before any mainnet deployment:
+
+1. Three independent smart contract audits.
+2. Formal verification of `NotareumVerificationEngine` and `NotareumValidatorStaking`, and of the gate's text-safety and signature rules.
+3. A published conformance test suite for the container format, passed by every official SDK, and differential fuzzing of the SDK parsers against each other and against the gate.
+4. A bug bounty program active for at least 30 days on testnet.
+5. An insurance fund capitalized at 5% of the TVL target.
+6. An emergency multisig with at least 3-of-5 signers, geographically distributed.
+
+Protocol v1.1 is a draft. No audit report and no deployment address has been published for it.
+
+## Reporting a vulnerability
+
+Report security vulnerabilities privately to `security@notareum.com`, following the [security disclosure](../resources/security-disclosure.md) process. Please do not open a public issue.
 
 ## Related pages
 
-- [Dispute Resolution](dispute-resolution.md)
-- [Slashing](slashing.md)
-- [Security Disclosure](../resources/security-disclosure.md)
-- [Contract Addresses](../reference/contract-addresses.md)
+* [Minting and the Conformance Gate](minting-and-conformance-gate.md)
+* [.nota File Format](nota-file-format.md#trust-rules-for-readers) for the reader trust rules
+* [Dispute Resolution](dispute-resolution.md)
+* [Slashing](slashing.md)
+* [Governance](governance.md)
+* [Security Disclosure](../resources/security-disclosure.md)

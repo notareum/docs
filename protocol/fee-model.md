@@ -1,16 +1,41 @@
 # Fee Model
 
-Protocol fees fund validator rewards, create deflationary pressure on NOTA supply through burning, and capitalize the treasury for ecosystem development. This page covers the three fee types, collection, burn mechanics, treasury allocation, and validator distribution. All fees are denominated in NOTA to reduce oracle dependency.
+Protocol fees fund validator rewards, create deflationary pressure on NOTA supply through burning, and capitalize the treasury for ecosystem development. This page covers the four fee types, how they are collected, burn mechanics, treasury allocation, and validator distribution, as of protocol v1.1 (draft). All fees are denominated in NOTA.
 
 ## Fee types
 
-Three fee types are defined in `NotareumFeeManager`.
+Four fee types are defined in `NotareumFeeManager`. The first three are unchanged from v1.0. `MINT` is new in v1.1.
 
-| Fee Type | Enum | Description | Amount |
+| Fee type | Enum | Description | Amount |
 |---|---|---|---|
-| `VERIFICATION` | 0 | Paid by resource owners to request verification | 100 / 500 / 2,000 NOTA by level |
-| `ALIAS_REGISTRATION` | 1 | Paid to register a human-readable alias | Governance-configurable |
-| `DISPUTE_BOND` | 2 | Posted by reporters; returned or burned by verdict | 1K / 5K / 25K NOTA by level |
+| `VERIFICATION` | 0 | Paid to request social verification of a file | 100 / 500 / 2,000 NOTA by level |
+| `ALIAS_REGISTRATION` | 1 | Paid when a mint registers a new alias | `aliasFee`, governance-configurable |
+| `DISPUTE_BOND` | 2 | Posted by reporters; returned or burned by verdict | 1K / 5K / 25K NOTA by level; 1K for a content report |
+| `MINT` | 3 | Paid by the submitter of a `mint` transaction | `mintFee`, initially 0 NOTA |
+
+> **Specified, not yet implemented.** The reference `NotareumFeeManager` defines only the first three fee types. The registry collects `mintFee` and `aliasFee` and transfers them straight to its `feeCollector`, without recording them under a fee type.
+
+## Mint fee
+
+Creating a `.nota` file requires a transaction, so creation always costs gas on the registry chain. The protocol may additionally charge `mintFee` NOTA per mint.
+
+| Parameter | Value |
+|---|---|
+| Initial `mintFee` | 0 NOTA |
+| Maximum | 10 NOTA (`MAX_MINT_FEE`) |
+| Payer | The account that submits the mint, which may be a [relayer](minting-and-conformance-gate.md#relayed-minting) |
+| Collected by | `NotareumNotaRegistry`, in the mint transaction, in one transfer with any `aliasFee` |
+| Destination | The registry's `feeCollector`, which should be `NotareumFeeManager`, accounted as `FeeType.MINT` |
+
+The initial value is zero because creating a file is the action the protocol most needs to be free of friction, and a wallet that wants to sponsor mints should not have to acquire NOTA to do so. Gas is the floor that prices registry spam. Governance may raise `mintFee` if spam appears, up to the cap. `MAX_MINT_FEE` is a contract constant, not a governance parameter, so no vote can raise the cost of creation beyond it.
+
+The mint fee is a draft value, pending governance ratification.
+
+## Alias fee
+
+When a mint registers a new alias, `aliasFee` is charged in the same transaction and to the same payer. A successor that carries the alias its predecessor already holds pays nothing for it. There is no separate alias registration call in v1.1. See [aliases](resource-registry.md#aliases).
+
+The submitter must hold the total and have approved it to the registry before the mint. With the TypeScript SDK, `ntm.registry.quoteMintFees(draft)` returns `mintFee`, `aliasFee`, and their `total`.
 
 ## Verification fees
 
@@ -20,24 +45,41 @@ Three fee types are defined in `NotareumFeeManager`.
 | ENHANCED | 500 NOTA |
 | INSTITUTIONAL | 2,000 NOTA |
 
-On rejection, 50% of the fee (`REJECTION_REFUND_BPS = 5000`) is refunded to the requester. The remaining 50% flows to the fee manager.
+These are constants in `NotareumVerificationEngine`. Any account may pay for a request; it need not be the issuer.
+
+* **Approved.** The full fee is distributed equally among the approving validators.
+* **Rejected.** 50% of the fee (`REJECTION_REFUND_BPS = 5000`) is refunded to the requester. The remaining 50% is forwarded to the fee manager.
+* **Expired.** The requester is refunded in proportion to the attestations that were not delivered, and the remainder is forwarded to the fee manager. See [expiry](verification-engine.md#expiry).
+
+> **Specified, not yet implemented.** Request expiry and its refund are in the specification. The reference `NotareumVerificationEngine` does not implement expiry yet.
+
+## Bonds
+
+| Type | Bond |
+|---|---|
+| Validator dispute, BASIC | 1,000 NOTA |
+| Validator dispute, ENHANCED | 5,000 NOTA |
+| Validator dispute, INSTITUTIONAL | 25,000 NOTA |
+| Content report | 1,000 NOTA |
+
+A bond is returned when the challenge succeeds or is dismissed and burned when it fails. See [Dispute Resolution](dispute-resolution.md).
 
 ## Fee distribution flow
 
 ```mermaid
 flowchart TD
-    A[User pays verification fee] --> B[VerificationEngine]
+    A[Requester pays verification fee] --> B[VerificationEngine]
     B --> C{Resolution}
     C -->|Verified| D[Full fee to approving validators]
     C -->|Rejected| E[50% refund to requester]
     E --> F[50% to FeeManager]
-    G[Alias fees + other revenue] --> F
+    G[Mint fees and alias fees<br/>collected by the registry] --> F
     F --> H[distributeFees]
     H --> I[Burn: 10% default]
     H --> J[Treasury: 20% default]
     H --> K[Validators: 70% default]
     I --> L[Permanent supply reduction]
-    J --> M[Ecosystem grants + operations]
+    J --> M[Ecosystem grants and operations]
     K --> N[Per-validator reward balance]
 ```
 
@@ -50,7 +92,7 @@ Governance can adjust burn and treasury allocation within bounds:
 | Burn rate | 10% (1000 bps) | 0% | 50% (5000 bps) |
 | Treasury rate | 20% (2000 bps) | 0% | 50% (5000 bps) |
 
-**Constraint:** `burnRate + treasuryRate <= 10,000 bps`. The remainder flows to validators.
+`burnRate + treasuryRate` never exceeds 10,000 bps. The contract enforces this on both setters. The remainder flows to validators.
 
 `setBurnRate(uint256 rate)` and `setTreasuryRate(uint256 rate)` are restricted to `ROLE_PROTOCOL_ADMIN`.
 
@@ -66,9 +108,9 @@ validatorAmount = total - burnAmount - treasuryAmount
 
 With defaults: 10% burned, 20% to treasury, 70% to validators.
 
-Validator rewards are split equally among all validators passed to `distributeFees(address[] validators)`. In production, this SHOULD be the set of active validators at distribution time, weighted by recent verification count.
+Validator rewards are split equally among the validators passed to `distributeFees(address[] validators)`. In production this should be the set of active validators at distribution time, weighted by recent verification count.
 
-Each validator accumulates a `_validatorRewards` balance, claimable via `claimReward()`.
+Each validator accumulates a reward balance, claimable with `claimReward()`.
 
 ## Goal-oriented burn dynamics
 
@@ -92,51 +134,53 @@ When `M_t = 0` (after all allocations are distributed) and `L_t >= U_t`, the pro
 
 The whitepaper suggests a maturity-based schedule.
 
-| Year | Recommended Burn Rate |
+| Year | Recommended burn rate |
 |---|---|
 | Year 1 | 10% |
 | Year 2 | 25% |
 | Year 3+ | 50% |
 
-Governance SHOULD follow this schedule but MAY deviate based on network conditions.
+Governance should follow this schedule but may deviate based on network conditions.
 
-## Fee example: a verified payment
+## Fee example: a treasury address
 
-A merchant registers their treasury address and requests `ENHANCED` verification. The fee is 500 NOTA.
+A merchant mints a file for their treasury address with the alias `acme-treasury.nota`, then requests `ENHANCED` social verification.
 
-* If verified: 500 NOTA split equally among 7 approving validators = ~71 NOTA each.
-* If rejected: 250 NOTA refunded to merchant, 250 NOTA to FeeManager.
+* Mint: `mintFee` (0 NOTA initially) plus `aliasFee` for the new alias, paid by whoever submits the mint. The file is now `REGISTERED`.
+* Verification request: 500 NOTA.
+  * If approved: 500 NOTA split equally among the approving validators, and the file is `VERIFIED`.
+  * If rejected: 250 NOTA refunded to the requester, 250 NOTA to the fee manager, and the file stays `REGISTERED`.
 
-At default split on the rejected path:
-
-* Burn: 25 NOTA burned.
-* Treasury: 50 NOTA to treasury.
-* Validators: 175 NOTA distributed across active set on next `distributeFees` call.
+At the default split, the 250 NOTA on the rejected path becomes 25 NOTA burned, 50 NOTA to the treasury, and 175 NOTA distributed across the validator set on the next `distributeFees` call.
 
 ## Governance control
 
-| Parameter | Role |
+| Parameter | Controlled by |
 |---|---|
-| `burnRate` | `ROLE_PROTOCOL_ADMIN` |
-| `treasuryRate` | `ROLE_PROTOCOL_ADMIN` |
+| `burnRate`, `treasuryRate` | `ROLE_PROTOCOL_ADMIN` |
 | `aliasFee` | `ROLE_PROTOCOL_ADMIN` |
-| Verification fees per level | Currently immutable; future governance |
-| Treasury address | `ROLE_PROTOCOL_ADMIN` |
-| Burn address | `ROLE_PROTOCOL_ADMIN` |
+| `mintFee` | `ROLE_PROTOCOL_ADMIN`, capped by the constant `MAX_MINT_FEE` |
+| Verification fees per level | Constants in the contract today; listed as a governable parameter in the specification |
+| Fee collector, treasury, and burn addresses | `ROLE_PROTOCOL_ADMIN` |
 
-See [Governance](governance.md) for the role structure and progressive decentralization plan.
+See [Governance](governance.md) for the role structure and the progressive decentralization plan.
 
 ## Security considerations
 
-**Fee manipulation.** Governance-controlled parameters could be abused. `ROLE_PROTOCOL_ADMIN` SHOULD be held by a timelock with a minimum 48-hour delay.
+**Fee manipulation.** Governance-controlled parameters (burn rate, treasury rate, alias fee, mint fee) could be abused. `ROLE_PROTOCOL_ADMIN` should be held by a timelock with a delay of at least 48 hours.
 
-**Validator reward distribution.** In v1.0, `distributeFees` accepts a caller-supplied validator list. The caller MUST honestly supply the correct set. Future versions will implement on-chain active validator tracking.
+**Mint fee as a barrier.** A non-zero `mintFee` taxes the creation of every file and is felt most by the users the protocol is trying to reach. The hard cap exists for that reason.
 
-**Reentrancy.** Fee collection and distribution involve token transfers. All transfers MUST use `SafeERC20`. Contracts follow checks-effects-interactions and use reentrancy guards for extended distribution logic.
+**Validator reward distribution.** `distributeFees` accepts a caller-supplied validator list, so the caller must honestly supply the correct set. The specification restricts `collectFee` and `distributeFees` to `ROLE_OPERATOR` for that reason. Future versions should track the active validator set on-chain.
+
+> **Specified, not yet implemented.** In the reference `NotareumFeeManager`, `collectFee` and `distributeFees` do not yet carry the access restriction, and the registry and Verification Engine forward fees by plain transfer, so those amounts do not enter `pendingFees`. See the [FeeManager contract](../smart-contracts/fee-manager.md) page.
+
+**Reentrancy.** Fee collection and distribution involve token transfers. All transfers use `SafeERC20`.
 
 ## Related pages
 
-* [Verification Engine](verification-engine.md) for fee collection flow
+* [Minting and the Conformance Gate](minting-and-conformance-gate.md) for when mint and alias fees are charged
+* [Verification Engine](verification-engine.md) for verification fee settlement
 * [Tokenomics](../token/tokenomics.md) for the full token economic model
-* [Slashing](slashing.md) for burn-via-slashing
+* [Slashing](slashing.md) for burn through slashing
 * [FeeManager contract](../smart-contracts/fee-manager.md)
