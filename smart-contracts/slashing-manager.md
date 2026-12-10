@@ -1,190 +1,274 @@
 # SlashingManager
 
-The `SlashingManager` contract (Solidity name `NotareumSlashingManager`) applies economic penalties to validators who misbehave. It is the single contract authorized to reduce a validator's stake in `ValidatorStaking` outside of normal cooldown withdrawal. Slashing is triggered by `VerificationEngine` on successful disputes, by the dispute judge on manual findings, or by automated monitors for downtime.
+`NotareumSlashingManager` is where misconduct is reported and penalized. Anyone with evidence that a validator approved a file they should not have can open a dispute by posting a NOTA bond. An arbitrator resolves it. A guilty verdict slashes the validator's stake and rewards the reporter. An innocent verdict burns the reporter's bond.
 
-## Slash reasons
+Protocol v1.1 (draft) also gives this contract a second job, content reports, which challenge a minted file instead of a validator. Content reports are specified but are not in the contract yet.
+
+The protocol-level explanation is in [Slashing](../protocol/slashing.md) and [Dispute Resolution](../protocol/dispute-resolution.md).
+
+## Validator disputes
+
+```mermaid
+flowchart TD
+    A[reportValidator] --> B[Reporter posts a NOTA bond]
+    B --> C[Evidence hash stored on-chain]
+    C --> D{Arbitrator verdict}
+    D -->|Guilty| E[Validator stake slashed]
+    E --> F[Slashed NOTA sent to the burn address]
+    E --> G[Reporter receives bond plus 10% of the slash]
+    D -->|Innocent| H[Bond sent to the burn address]
+    D -->|Dismissed| I[Bond returned, no slash]
+```
+
+A dispute only moves out of `OPEN`. Once resolved or dismissed it is final.
 
 ```solidity
-enum SlashReason {
-    WrongAttestation,   // validator voted against the later-confirmed truth
-    MissedAttestation,  // validator assigned but did not attest before deadline
-    Downtime,           // validator offline beyond grace period
-    Collusion,          // governance-finalized evidence of coordinated misbehavior
-    DoubleSigning       // conflicting attestations on same request
+enum DisputeStatus { OPEN, RESOLVED_GUILTY, RESOLVED_INNOCENT, DISMISSED }
+enum DisputeLevel { BASIC, ENHANCED, INSTITUTIONAL }
+```
+
+### `reportValidator`
+
+```solidity
+function reportValidator(
+    address validator,
+    bytes32 notaId,
+    bytes calldata evidence
+) external whenNotPaused returns (uint256 disputeId);
+```
+
+`notaId` names the file whose social verification is the subject of the dispute.
+
+- `validator` must be an active validator, with at least 10,000 NOTA staked. Otherwise the call reverts with `NotAValidator`.
+- `evidence` must not be empty, or the call reverts with `InvalidEvidence`. Only `keccak256(evidence)` is stored. The raw bytes are not.
+- The reporter's bond is transferred from the caller, who must have approved the slashing manager.
+- Dispute IDs start at 1. Emits `DisputeReported`.
+
+The bond depends on the accused validator's tier at the time of the report:
+
+| Validator tier | Dispute level | Bond |
+|---|---|---|
+| `BASIC` | `BASIC` | 1,000 NOTA |
+| `PROFESSIONAL` | `ENHANCED` | 5,000 NOTA |
+| `ENTERPRISE`, `INSTITUTIONAL` | `INSTITUTIONAL` | 25,000 NOTA |
+
+Because only a hash is kept, evidence has to be retrievable from somewhere else. Publish it to content-addressed storage such as IPFS and submit the CID as the evidence bytes.
+
+> **Specified, not yet implemented.** In the current source the argument, the `Dispute` member, and the `DisputeReported` event field are still named `resourceId`. The type is `bytes32` either way, so the call encoding is the same, but decoded structs and events use the old name. The contract stores the value as given and does not check it against the registry or the verification engine.
+
+### `resolveDispute`
+
+```solidity
+function resolveDispute(uint256 disputeId, bool guilty) external restricted whenNotPaused;
+```
+
+Restricted to `ROLE_SLASHING_ARBITRATOR`.
+
+**Guilty**
+
+1. The slash rate is read for the validator's current tier.
+2. `slashedAmount = (stakedAmount * slashBps) / 10000`.
+3. `NotareumValidatorStaking.slash` reduces the stake and transfers the slashed tokens to the slashing manager.
+4. The slashed tokens are forwarded to `burnAddress`.
+5. `reporterReward = (slashedAmount * REPORTER_REWARD_BPS) / 10000`, which is 10%.
+6. The reporter receives `bondAmount + reporterReward`.
+
+| Tier | Slash rate |
+|---|---|
+| `BASIC` | 25% (2500 bps) |
+| `PROFESSIONAL` | 35% (3500 bps) |
+| `ENTERPRISE` | 50% (5000 bps) |
+| `INSTITUTIONAL` | 75% (7500 bps) |
+
+The whole slashed amount goes to the burn address in step 4. The reward in step 6 is therefore paid from the NOTA the slashing manager holds, and the contract caps the payout at its balance.
+
+Slashing reaches only the validator's current stake. Tokens already in an unbonding request are not slashable.
+
+**Innocent**
+
+The reporter's bond is transferred to `burnAddress`. The validator's stake is untouched. Burning the bond is what makes a frivolous report cost something.
+
+Either verdict emits `DisputeResolved(disputeId, guilty, slashedAmount, reporterReward)`.
+
+### `dismissDispute`
+
+```solidity
+function dismissDispute(uint256 disputeId) external restricted;
+```
+
+Restricted to `ROLE_SLASHING_ARBITRATOR`. Closes the dispute, returns the bond to the reporter, and slashes no one. It is for disputes filed in error. Emits `DisputeDismissed`.
+
+### Reading a dispute
+
+```solidity
+struct Dispute {
+    address reporter;
+    address validator;
+    bytes32 notaId;
+    bytes32 evidenceHash;
+    uint256 bondAmount;
+    DisputeLevel level;
+    DisputeStatus status;
+    uint256 createdAt;
+    uint256 resolvedAt;
+}
+
+function getDispute(uint256 disputeId) external view returns (Dispute memory);
+```
+
+`getDispute` returns a zeroed struct for an unknown ID.
+
+## Content reports
+
+A content report challenges a file, not a validator. The Conformance Gate can only refuse what a contract can detect, so content that conforms but is false or harmful needs a way out of the registry. This is it.
+
+```
+reportNota(bytes32 notaId, ReportReason reason, bytes calldata evidence) -> uint256 reportId
+respondToReport(uint256 reportId, bytes calldata evidence)
+resolveReport(uint256 reportId, bool upheld, bool denyResource, bool denyIssuer)
+dismissReport(uint256 reportId)
+```
+
+| Reason | Value | Meaning |
+|---|---|---|
+| `NON_CONFORMING` | 0 | The file violates a format or content rule that the gate did not catch. |
+| `FALSE_CONTROL` | 1 | The issuer does not control the resource the file claims. |
+| `IMPERSONATION` | 2 | The file's name or issuer name passes it off as another entity. |
+| `MALICIOUS_RESOURCE` | 3 | The resource is a phishing address, a drainer contract, or a counterfeit asset. |
+
+Rules:
+
+- The file's status must be `REGISTERED` or `VERIFIED`. Only one report may be open per file.
+- `evidence` must not be empty. It is hashed on-chain, as for validator disputes.
+- The reporter posts `CONTENT_REPORT_BOND`, 1,000 NOTA.
+- The file's status becomes `DISPUTED`, and the registry records the status it was disputed from.
+- The issuer may answer with `respondToReport`. The response is hashed on-chain.
+
+`resolveReport` and `dismissReport` are restricted to `ROLE_SLASHING_ARBITRATOR`.
+
+| Outcome | File | Bond |
+|---|---|---|
+| Upheld | Becomes `REVOKED`. If it was canonical, the canonical pointer is cleared. With `denyResource` or `denyIssuer`, the resource or the issuer account is added to the registry denylist. | Returned |
+| Rejected | Returns to the status it was disputed from. | Burned |
+| Dismissed | Returns to the status it was disputed from. | Returned |
+
+If the issuer's successor was verified while the report was open, a rejected or dismissed report leaves the file `SUPERSEDED` instead.
+
+An upheld report against a file that was `VERIFIED` does not slash anyone by itself. It is evidence. Anyone may then call `reportValidator` against each validator who approved the file, and those disputes proceed as above.
+
+```solidity
+struct ContentReport {
+    address reporter;
+    bytes32 notaId;
+    ReportReason reason;
+    bytes32 evidenceHash;
+    bytes32 responseHash;
+    uint256 bondAmount;
+    NotaStatus priorStatus;
+    ReportStatus status; // OPEN, UPHELD, REJECTED, DISMISSED
+    uint256 createdAt;
+    uint256 resolvedAt;
 }
 ```
 
-Each reason carries its own rate schedule and destination split.
+> **Specified, not yet implemented.** None of the content report functions, `ReportReason`, `ContentReport`, or `CONTENT_REPORT_BOND` exist in the contract. The registry already supports the `DISPUTED` transitions and the arbitrator's denylist functions, but the slashing manager holds no reference to the registry and nothing calls them. Until this lands, only the issuer can end a file, by revoking or superseding it.
 
-## Rate schedule by tier and reason
+## Constants and state
 
-Rates are expressed as basis points of the validator's bonded stake. Maximum rates are governance-adjustable up to the per-tier ceiling.
+| Name | Value or meaning |
+|---|---|
+| `BOND_BASIC` | 1,000 NOTA |
+| `BOND_ENHANCED` | 5,000 NOTA |
+| `BOND_INSTITUTIONAL` | 25,000 NOTA |
+| `REPORTER_REWARD_BPS` | 1000, which is 10% of the slashed amount |
+| `nota` | The NOTA token. Immutable. |
+| `staking` | The `NotareumValidatorStaking` contract. Immutable. |
+| `burnAddress` | Where slashed tokens and forfeited bonds are sent. Set by `setBurnAddress`. |
 
-| Reason | Basic | Professional | Enterprise | Institutional |
-|---|---:|---:|---:|---:|
-| Wrong attestation | 200 (2%) | 400 (4%) | 600 (6%) | 800 (8%) |
-| Missed attestation | 50 (0.5%) | 100 (1%) | 150 (1.5%) | 200 (2%) |
-| Downtime | 25 (0.25%) | 50 (0.5%) | 75 (0.75%) | 100 (1%) |
-| Collusion | 10000 (100%) | 10000 | 10000 | 10000 |
-| Double signing | 5000 (50%) | 7500 (75%) | 10000 (100%) | 10000 (100%) |
+## Access control
 
-The aggregate slash applied in any 24-hour window is bounded by the tier's `maxSlashRate` (Basic 10%, Professional 15%, Enterprise 20%, Institutional 25%) except for terminal categories (Collusion, Double signing at Enterprise+).
+| Function | Role |
+|---|---|
+| `resolveDispute`, `dismissDispute` | `ROLE_SLASHING_ARBITRATOR` |
+| `resolveReport`, `dismissReport` | `ROLE_SLASHING_ARBITRATOR` |
+| `setBurnAddress` | `ROLE_PROTOCOL_ADMIN` |
+| `pause`, `unpause` | `ROLE_PAUSER` |
+| `reportValidator`, `reportNota`, `respondToReport` | Any account |
 
-## Destination split
+The slashing manager itself must hold `ROLE_SLASHING_ARBITRATOR`, because `NotareumValidatorStaking.slash` is restricted to that role. Without it a guilty verdict reverts. The deployment script does not grant it. See [AccessManager](access-manager.md).
 
-Slashed funds are routed deterministically by reason:
+`reportValidator` and `resolveDispute` are blocked while the contract is paused. `dismissDispute` is not.
 
-| Reason | Burn | Treasury | Disputer |
-|---|---:|---:|---:|
-| Wrong attestation | 25% | 25% | 50% |
-| Missed attestation | 50% | 50% | 0% |
-| Downtime | 50% | 50% | 0% |
-| Collusion | 50% | 25% | 25% |
-| Double signing | 50% | 25% | 25% |
-
-"Disputer" is the address that opened the successful dispute (for adversarial reasons) or `0x0` for automated reasons (then the share folds into treasury).
-
-## Functions
-
-### `slash`
-
-```solidity
-function slash(
-    address validator,
-    SlashReason reason,
-    bytes32 evidenceHash,
-    address disputer
-) external returns (uint256 amountSlashed);
-```
-
-Callable only by `VerificationEngine` (for dispute outcomes) or by the `SLASHER` role (held by the dispute judge or an approved watchdog). Pulls the computed amount out of `ValidatorStaking` via `applySlash`, splits it per the destination table, and distributes.
-
-Reverts if:
-
-- Reason/tier ceiling would be exceeded.
-- Validator has insufficient bonded stake for the base amount (partial slash applied instead: the contract slashes what is available).
-- Caller is not authorized for the reason.
-
-Emits `Slashed(validator, reason, amountSlashed, evidenceHash, disputer)`.
-
-### `reportDowntime`
-
-```solidity
-function reportDowntime(address validator, uint64 firstMissedEpoch) external;
-```
-
-Callable by any watcher. Checks that `validator` has missed attestations across `k` consecutive epochs (default `k = 4` weeks) and triggers a downtime slash if so. This provides a liveness incentive without requiring a manual dispute.
-
-### Governance setters
-
-```solidity
-function setRate(SlashReason reason, Tier tier, uint16 bps) external;  // PROTOCOL_ADMIN
-function setSplit(SlashReason reason, uint16 burn, uint16 treasury, uint16 disputer) external; // PROTOCOL_ADMIN
-function setTierCeiling(Tier tier, uint16 bps) external;               // PROTOCOL_ADMIN
-function setWatchdog(address addr, bool allowed) external;             // PROTOCOL_ADMIN
-```
-
-All setters are delay-gated and require the `PROTOCOL_ADMIN` role, held by a 14-day timelock.
-
-### Views
-
-```solidity
-function getRate(SlashReason reason, Tier tier) external view returns (uint16 bps);
-function getSplit(SlashReason reason) external view returns (uint16 burn, uint16 treasury, uint16 disputer);
-function tierCeiling(Tier tier) external view returns (uint16 bps);
-```
-
-## Interaction with ValidatorStaking
-
-`SlashingManager` is the only caller that `ValidatorStaking.applySlash` accepts (enforced via `AccessManager`). The call signature:
-
-```solidity
-// In ValidatorStaking
-function applySlash(address validator, uint256 amount) external returns (uint256 actual);
-```
-
-`applySlash` deducts up to `amount` from bonded stake first, then (if insufficient) from `pendingUnstake`. It returns the amount actually slashed. `SlashingManager` uses the returned value as the basis for destination splitting, so under-collateralized validators slash to less than the full intended amount.
-
-## Flow on successful dispute
-
-```mermaid
-sequenceDiagram
-    participant Eng as VerificationEngine
-    participant Gov as Dispute Judge
-    participant SM as SlashingManager
-    participant VS as ValidatorStaking
-    participant T as Treasury
-    participant B as Burn
-    participant D as Disputer
-
-    Gov->>Eng: resolveDispute(disputantWins=true)
-    Eng->>SM: slash(offender, WrongAttestation, evidenceHash, disputer)
-    SM->>VS: applySlash(offender, amount)
-    VS-->>SM: actualSlashed
-    SM->>T: 25%
-    SM->>B: 25%
-    SM->>D: 50%
-    SM-->>Eng: OK
-```
-
-## Freeze
-
-A validator who is slashed for Collusion or Double signing is frozen: `ValidatorStaking.isActive(validator)` returns false for the governance-set freeze window (default 30 days). During the freeze, the validator cannot submit attestations even if their remaining stake is above the Basic minimum. The freeze is applied via `ValidatorStaking.setFreeze`, which `SlashingManager` has permission to call.
+Arbitration is centralized in `ROLE_SLASHING_ARBITRATOR`. The specification treats this as a bootstrapping compromise and says the role should be held by a multisig with at least a 3-of-5 threshold.
 
 ## Events
 
 ```solidity
-event Slashed(
+event DisputeReported(
+    uint256 indexed disputeId,
+    address indexed reporter,
     address indexed validator,
-    SlashReason indexed reason,
-    uint256 amount,
-    bytes32 evidenceHash,
-    address disputer
+    bytes32 notaId,
+    DisputeLevel level,
+    uint256 bond
 );
-event SlashSplit(
-    uint256 toBurn,
-    uint256 toTreasury,
-    uint256 toDisputer
+event DisputeResolved(
+    uint256 indexed disputeId,
+    bool guilty,
+    uint256 slashedAmount,
+    uint256 reporterReward
 );
-event ValidatorFrozen(address indexed validator, uint64 until);
-event RateUpdated(SlashReason reason, Tier tier, uint16 bps);
-event SplitUpdated(SlashReason reason, uint16 burn, uint16 treasury, uint16 disputer);
-event WatchdogSet(address indexed addr, bool allowed);
+event DisputeDismissed(uint256 indexed disputeId);
+event BurnAddressUpdated(address newBurnAddress);
+event ContractPaused(address indexed by);
+event ContractUnpaused(address indexed by);
 ```
+
+## Errors
+
+| Error | Raised when |
+|---|---|
+| `NotAValidator(address validator)` | The reported address is not an active validator. |
+| `InvalidEvidence()` | `evidence` is empty. |
+| `DisputeNotFound(uint256 disputeId)` | No dispute has this ID. |
+| `DisputeAlreadyResolved(uint256 disputeId)` | The dispute is no longer `OPEN`. |
+| `ZeroAddress()` | A zero address was passed to the constructor or to `setBurnAddress`. |
 
 ## SDK usage
 
-Consumers rarely call SlashingManager directly; the SDK provides read helpers and dispute-flow convenience wrappers.
+The TypeScript SDK has no slashing client. It exports `NotareumSlashingManagerABI`, and the contract can be called with any ethers `Contract`.
 
 ```typescript
-import { Notareum, SlashReason, Tier } from "@notareum/sdk";
+import { Contract, toUtf8Bytes } from "ethers";
 
-const ntm = Notareum({ provider, signer, contracts });
+const slashing = new Contract(
+  contracts.slashingManager,
+  [
+    "function reportValidator(address validator, bytes32 notaId, bytes evidence) returns (uint256)",
+    "function BOND_BASIC() view returns (uint256)",
+  ],
+  signer,
+);
+const token = new Contract(
+  contracts.notaToken,
+  ["function approve(address spender, uint256 value) returns (bool)"],
+  signer,
+);
 
-// Read rate tables
-const wrongProf = await ntm.staking.slashing.getRate(
-  SlashReason.WrongAttestation,
-  Tier.Professional
-); // 400 bps
+// The bond for a BASIC tier validator. The slashing manager pulls it.
+const bond: bigint = await slashing.BOND_BASIC();
+await (await token.approve(contracts.slashingManager, bond)).wait();
 
-// Check if a validator is frozen
-const active = await ntm.staking.isActive(valAddr);
-
-// Report downtime
-await ntm.staking.slashing.reportDowntime(valAddr, firstMissedEpoch);
+// Only the hash of the evidence is stored. Submit a reference others can fetch.
+const evidence = toUtf8Bytes("ipfs://bafy...");
+await (await slashing.reportValidator(validator, notaId, evidence)).wait();
 ```
-
-## Invariants
-
-1. The sum of destination splits for each reason equals 10000 bps.
-2. The total slashed amount in any 24-hour window for a validator does not exceed `tierCeiling(tier)` unless the reason is terminal (Collusion, Enterprise+ Double signing).
-3. `SlashingManager` is the sole caller accepted by `ValidatorStaking.applySlash`.
-4. Every slash event is accompanied by an `evidenceHash` whose preimage is publicly accessible for adversarial transparency.
 
 ## Related pages
 
 - [ValidatorStaking](validator-staking.md)
 - [VerificationEngine](verification-engine.md)
-- [FeeManager](fee-manager.md)
+- [NotaRegistry](nota-registry.md)
 - [AccessManager](access-manager.md)
-- [Slashing protocol doc](../protocol/slashing.md)
+- [Slashing](../protocol/slashing.md)
+- [Dispute Resolution](../protocol/dispute-resolution.md)

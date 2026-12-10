@@ -1,216 +1,198 @@
 # veNOTA
 
-The `veNOTA` contract (Solidity name `NotareumVeNOTA`) implements vote-escrowed NOTA. Holders lock NOTA for a chosen duration (up to 4 years) and receive non-transferable `veNOTA` balances that decay linearly to zero as the unlock date approaches. Governance weight and validator reward boosts are computed from the current `balanceOf` read on the contract. Longer locks yield more governance weight and deeper reward boosts per NOTA committed, at the cost of illiquidity.
+`NotareumVeNOTA` is the vote-escrow contract. A holder locks NOTA for between 91 days and 4 years and receives an ERC-721 token that represents the lock. The lock's voting power is highest when it is created and decays linearly to zero at expiry. After expiry the owner withdraws the NOTA and the token is burned.
 
-## Design origin
-
-The mechanic follows the ve(3,3) lineage pioneered by Curve's veCRV: time-weighted voting power with linear decay, no early withdrawal, governance-controlled boost mechanics. Notareum's variant sheds the gauge system and stays focused on protocol governance and validator reward multipliers.
+veNOTA is carried over unchanged from v1.0 in protocol v1.1 (draft). The protocol-level explanation is in [Governance](../protocol/governance.md).
 
 ## Parameters
 
-| Parameter | Value |
-|---|---|
-| Max lock duration | 4 years (`4 * 365 days`) |
-| Min lock duration | 1 week |
-| Decay | Linear to zero |
-| Transferability | Non-transferable |
-| Early withdrawal | Disabled |
-| Epoch length | 1 week (for checkpointing) |
+| Constant | Value | Meaning |
+|---|---|---|
+| `MIN_DURATION` | 91 days | Shortest lock |
+| `MAX_DURATION` | 1,461 days (4 years) | Longest lock |
+| `MAX_MULTIPLIER` | 10 | Voting power per NOTA at the maximum duration |
 
-## Voting power curve
+The token's name is `Notareum Vote-Escrow` and its symbol is `veNOTA`.
 
-For a lock of `amount` NOTA expiring at `end`, the veNOTA balance at time `t`:
-
-```
-bal(t) = amount * max(0, end - t) / MAXTIME
-```
-
-where `MAXTIME = 4 * 365 * 86400`. A 1000-NOTA lock for 4 years starts at 1000 veNOTA and decays to 0 over 4 years. A 1000-NOTA lock for 1 year starts at 250 veNOTA.
-
-```mermaid
-flowchart LR
-    subgraph A[4-year lock]
-        A1[t=0 → 1000 ve] --> A2[t=2y → 500 ve] --> A3[t=4y → 0 ve]
-    end
-    subgraph B[1-year lock]
-        B1[t=0 → 250 ve] --> B2[t=6m → 125 ve] --> B3[t=1y → 0 ve]
-    end
-```
-
-## Data structures
+## Locks are NFTs
 
 ```solidity
-struct Lock {
-    int128  amount;     // NOTA amount locked (int for slope math)
-    uint64  end;        // unlock timestamp (rounded to weekly epoch)
-    uint64  startedAt;
-}
+contract NotareumVeNOTA is ERC721Enumerable, Pausable, AccessManaged
+```
 
-struct Point {
-    int128 bias;       // current balance at block (ve value)
-    int128 slope;      // slope of decay (ve per second, negative)
-    uint64 ts;         // timestamp of point
-    uint64 blk;        // block number
+Each lock is one ERC-721 token. Token IDs start at 0 and increase by one per lock.
+
+- An account can hold any number of locks, each with its own amount and expiry.
+- A lock is controlled by whoever owns its token. The contract does not restrict transfers, so a lock can be transferred like any other ERC-721 token, and its voting power moves with it.
+- An account's voting power is the sum over the locks it owns. `ERC721Enumerable` provides `balanceOf(owner)` and `tokenOfOwnerByIndex(owner, index)` to list them.
+
+```solidity
+struct LockPosition {
+    uint256 amount;    // NOTA locked
+    uint256 lockStart; // when the lock was created or last extended
+    uint256 lockEnd;   // expiry
 }
 ```
 
-Per-user point history and a global point history are maintained, mirroring the canonical veCRV layout. Global history enables historical voting-weight queries for proposals that snapshot at a block.
+## Voting power
+
+```solidity
+function votingPower(uint256 tokenId) public view returns (uint256 power);
+function totalVotingPower() external view returns (uint256 total);
+```
+
+```
+votingPower = amount * timeRemaining * MAX_MULTIPLIER / MAX_DURATION
+```
+
+`timeRemaining` is `lockEnd - block.timestamp`, and the power is zero once the lock has expired.
+
+| Time remaining | Voting power per NOTA locked |
+|---|---|
+| 1,461 days | 10 |
+| 730 days | About 5 |
+| 365 days | About 2.5 |
+| 91 days | About 0.62 |
+| 0 | 0 |
+
+> **Note.** The governance specification describes the minimum lock as giving 1x voting power. The formula above, which the specification also gives and the contract implements, yields about 0.62 per NOTA at 91 days.
+
+`totalVotingPower` sums `votingPower` over every existing lock. It loops over all tokens, so it is meant to be called off-chain.
 
 ## Functions
 
 ### `createLock`
 
 ```solidity
-function createLock(uint256 amount, uint256 unlockTime) external;
+function createLock(uint256 amount, uint256 duration)
+    external
+    whenNotPaused
+    returns (uint256 tokenId);
 ```
 
-Transfers `amount` NOTA from the caller and creates a lock ending at `unlockTime` (rounded down to the nearest weekly boundary). Reverts if:
-
-- The caller already has a lock.
-- `amount == 0`.
-- `unlockTime <= block.timestamp`.
-- `unlockTime - block.timestamp > MAXTIME`.
-- `unlockTime - block.timestamp < MIN_LOCK_TIME`.
-
-Emits `LockCreated(user, amount, unlockTime)`.
+Transfers `amount` NOTA from the caller, who must have approved the veNOTA contract, and mints a lock token to the caller with `lockEnd = block.timestamp + duration`. `duration` is in seconds. Reverts with `ZeroAmount`, `DurationTooShort`, or `DurationTooLong`. Emits `LockCreated`.
 
 ### `increaseLockAmount`
 
 ```solidity
-function increaseLockAmount(uint256 amount) external;
+function increaseLockAmount(uint256 tokenId, uint256 amount) external whenNotPaused;
 ```
 
-Adds `amount` NOTA to the caller's existing lock. Unlock time is unchanged. Reverts if the lock has expired. Emits `LockIncreased(user, amount, newTotal)`.
+Adds `amount` NOTA to a lock the caller owns. The expiry does not change. Reverts with `NotLockOwner` or `ZeroAmount`. Emits `LockAmountIncreased`.
 
 ### `extendLock`
 
 ```solidity
-function extendLock(uint256 newUnlockTime) external;
+function extendLock(uint256 tokenId, uint256 newDuration) external whenNotPaused;
 ```
 
-Pushes the unlock time forward. Reverts if:
+Sets the expiry to `block.timestamp + newDuration`. `newDuration` is measured from now, not from the old expiry. It must be between `MIN_DURATION` and `MAX_DURATION`, and the new expiry must be later than the current one, otherwise the call reverts with `NewDurationNotLonger`. `lockStart` is reset to now. Emits `LockExtended`.
 
-- `newUnlockTime <= currentLock.end`.
-- `newUnlockTime - block.timestamp > MAXTIME`.
-
-Both the voting power at current time and at subsequent times are recomputed. Emits `LockExtended(user, oldEnd, newEnd)`.
+A lock can be made longer or larger. It can never be shortened or reduced before it expires.
 
 ### `withdraw`
 
 ```solidity
-function withdraw() external;
+function withdraw(uint256 tokenId) external whenNotPaused;
 ```
 
-After the lock has expired, withdraws the full locked amount to the caller. Emits `LockWithdrawn(user, amount)`.
+After `lockEnd`, returns the locked NOTA to the token's owner and burns the token. Before `lockEnd` it reverts with `LockNotExpired`. There is no early withdrawal. Emits `Withdrawn`.
 
-### `balanceOf`
+### `lockInfo`
 
 ```solidity
-function balanceOf(address user) public view returns (uint256);
-function balanceOfAt(address user, uint256 blockNumber) external view returns (uint256);
+function lockInfo(uint256 tokenId)
+    external
+    view
+    returns (uint256 amount, uint256 lockStart, uint256 lockEnd);
 ```
 
-`balanceOf` returns the current veNOTA balance. `balanceOfAt` returns the veNOTA balance at a historical block, used by governance for snapshot voting.
+Returns the position behind a token. All three values are zero for a token that does not exist.
 
-### `totalSupply`
+## Governance use
 
-```solidity
-function totalSupply() external view returns (uint256);
-function totalSupplyAt(uint256 blockNumber) external view returns (uint256);
-```
+veNOTA measures commitment: the more NOTA locked and the longer it is locked for, the greater the voting power. The contracts repository contains no governor contract. Under the governance roadmap, veNOTA voting is used for signaling during the first phase, while a Foundation multisig holds the administrative roles. On-chain voting on parameters comes later. See [Governance](../protocol/governance.md).
 
-Returns the aggregate veNOTA supply, used as the denominator for quorum computations.
-
-## Non-transferability
-
-The contract rejects all transfers:
-
-```solidity
-function transfer(address, uint256) public pure override returns (bool) {
-    revert("veNOTA: non-transferable");
-}
-function transferFrom(address, address, uint256) public pure override returns (bool) {
-    revert("veNOTA: non-transferable");
-}
-```
-
-Governance power cannot be bought or sold; it must be earned by locking.
-
-## Integration points
-
-- **Governance.** Proposal voting weight is `veNOTA.balanceOfAt(voter, proposalBlock)`.
-- **Validator reward boost.** Validators who lock additional NOTA receive a boost on attestation rewards proportional to their veNOTA balance.
-- **Dispute bond scaling.** Disputants' required bond can scale inversely with veNOTA balance to reward long-term commitment.
-- **Staking synergy.** Validators' own staked NOTA in [ValidatorStaking](validator-staking.md) does not count toward veNOTA; the two contracts are independent.
-
-### Boost formula (illustrative)
-
-A validator's effective attestation reward:
-
-```
-boost = min(2.5, 1 + 1.5 * (veNOTA_validator / stake_validator) / R)
-```
-
-where `R` is a governance parameter (default 1.0). A validator with equal veNOTA and stake receives the full 2.5× boost; one with no lock receives 1.0×. The exact boost curve and ceiling are set at initialization and changeable by governance.
-
-## Checkpointing
-
-Every state change (`createLock`, `increaseLockAmount`, `extendLock`, `withdraw`) writes a user point and a global point. Points form a piecewise-linear representation of the decay curve. The contract maintains `slopeChanges[week]` to handle lock expiries efficiently when updating the global supply.
-
-```solidity
-function _checkpoint(address user, Lock memory oldLock, Lock memory newLock) internal;
-```
-
-The internal checkpoint is identical to Curve's canonical implementation with gas micro-optimizations.
+A validator's stake in [ValidatorStaking](validator-staking.md) is separate. Staked NOTA carries no veNOTA voting power, and locked NOTA does not count toward a validator tier.
 
 ## Events
 
 ```solidity
-event LockCreated(address indexed user, uint256 amount, uint256 unlockTime);
-event LockIncreased(address indexed user, uint256 amount, uint256 newTotal);
-event LockExtended(address indexed user, uint256 oldEnd, uint256 newEnd);
-event LockWithdrawn(address indexed user, uint256 amount);
+event LockCreated(uint256 indexed tokenId, address indexed owner, uint256 amount, uint256 lockEnd);
+event LockAmountIncreased(uint256 indexed tokenId, uint256 addedAmount, uint256 newTotal);
+event LockExtended(uint256 indexed tokenId, uint256 newLockEnd);
+event Withdrawn(uint256 indexed tokenId, address indexed owner, uint256 amount);
+event ContractPaused(address indexed by);
+event ContractUnpaused(address indexed by);
 ```
+
+The standard ERC-721 `Transfer`, `Approval`, and `ApprovalForAll` events are emitted as well.
+
+## Errors
+
+| Error | Raised when |
+|---|---|
+| `ZeroAmount()` | `createLock` or `increaseLockAmount` with an amount of zero. |
+| `ZeroAddress()` | The constructor was given a zero token address. |
+| `DurationTooShort(uint256 provided, uint256 minimum)` | A duration below `MIN_DURATION`. |
+| `DurationTooLong(uint256 provided, uint256 maximum)` | A duration above `MAX_DURATION`. |
+| `NotLockOwner(uint256 tokenId, address caller)` | The caller does not own the lock token. |
+| `LockNotExpired(uint256 tokenId, uint256 expiry, uint256 current)` | `withdraw` before `lockEnd`. |
+| `NewDurationNotLonger(uint256 newEnd, uint256 currentEnd)` | `extendLock` would not move the expiry later. |
+| `ERC721NonexistentToken(uint256 tokenId)` | The token does not exist, for example after it was withdrawn. |
+
+## Access control
+
+| Function | Role |
+|---|---|
+| `pause`, `unpause` | `ROLE_PAUSER` |
+
+Every other function is open. While the contract is paused, `createLock`, `increaseLockAmount`, `extendLock`, and `withdraw` revert. That includes withdrawals of expired locks.
 
 ## SDK usage
 
+The TypeScript SDK wraps the contract as `ntm.governance`. Write methods return the transaction hash.
+
 ```typescript
+import { Contract } from "ethers";
 import { Notareum } from "@notareum/sdk";
 
 const ntm = Notareum({ provider, signer, contracts });
+const me = await signer.getAddress();
 
-// Lock 10000 NOTA for 2 years
-await ntm.nota.approve(ntm.governance.address, parseNota("10000"));
-await ntm.governance.createLock(
-  parseNota("10000"),
-  Math.floor(Date.now() / 1000) + 2 * 365 * 86400
+const DAY = 24 * 60 * 60;
+const amount = 10_000n * 10n ** 18n;
+
+// The veNOTA contract pulls the tokens, so approve it first.
+const token = new Contract(
+  contracts.notaToken,
+  ["function approve(address spender, uint256 value) returns (bool)"],
+  signer,
 );
+await (await token.approve(contracts.veNota, amount)).wait();
 
-// Add more NOTA to the existing lock
-await ntm.governance.increaseLockAmount(parseNota("5000"));
+// Lock for two years.
+await ntm.governance.createLock(amount, 730 * DAY);
 
-// Extend the unlock time by 1 year
-const lock = await ntm.governance.getLock(myAddr);
-await ntm.governance.extendLock(lock.end + 365 * 86400);
+// Each lock is an NFT. List the caller's locks.
+const [lock] = await ntm.governance.getLocks(me);
+console.log(lock.tokenId, lock.amount, lock.lockEnd, lock.votingPower);
 
-// Current voting power
-const bal = await ntm.governance.balanceOf(myAddr);
+// Push the expiry out to three years from now.
+await ntm.governance.extendLock(lock.tokenId, 1095 * DAY);
 
-// Historical power at proposal snapshot
-const weightAt = await ntm.governance.balanceOfAt(myAddr, proposal.snapshotBlock);
+// Voting power summed over the account's locks, and over all locks.
+const mine = await ntm.governance.getVotingPower(me);
+const total = await ntm.governance.getTotalVotingPower();
+
+// After the lock expires.
+await ntm.governance.withdraw(lock.tokenId);
 ```
-
-## Invariants
-
-1. `lock.amount` for an existing lock is monotonically non-decreasing until withdrawal.
-2. `lock.end` is monotonically non-decreasing until withdrawal; it can never be pulled forward.
-3. `end - startedAt <= MAXTIME` at lock creation or extension.
-4. `balanceOf(user) == 0` after the lock end has passed and withdrawal has occurred.
-5. The contract's NOTA balance equals the sum of all outstanding `lock.amount`.
 
 ## Related pages
 
 - [NOTA Token](nota-token.md)
 - [ValidatorStaking](validator-staking.md)
 - [AccessManager](access-manager.md)
-- [Governance protocol doc](../protocol/governance.md)
+- [Governance](../protocol/governance.md)
+- [TypeScript SDK: Governance](../sdks/typescript/governance.md)

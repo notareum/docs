@@ -1,192 +1,247 @@
 # Smart Contracts Overview
 
-The Notareum contract stack implements the on-chain half of the protocol: resource registration, verification lifecycle, validator staking, tokenomics, fees, slashing, and access control. All contracts are written in Solidity 0.8.24, deployed behind UUPS proxies, and administered through a single `AccessManager` instance that concentrates role-based permissioning and timelocks in one auditable surface.
+The Notareum contracts are the on-chain half of the protocol. They mint `.nota` files, keep one registry record per file, run social verification, hold validator stakes, and carry the NOTA token and its governance lock. This page shows how the contracts fit together. Each contract has a page of its own.
 
-The contract repository is `github.com/notareum/contracts`. All source is MIT-licensed.
+The contracts implement protocol v1.1 (draft). The source is in [github.com/notareum/contracts](https://github.com/notareum/contracts) under the MIT license: Solidity 0.8.27, OpenZeppelin Contracts 5.x, built with Hardhat.
 
-## The stack
+> **Status: pre-release.** The v1.1 specification is a draft, no audit report has been published, the Hardhat configuration defines no public network, and no deployment addresses are published. Everything here can change.
+
+## The contracts
+
+| Solidity name | Page | Responsibility |
+|---|---|---|
+| `NotareumNotaRegistry` | [NotaRegistry](nota-registry.md) | Mints files and keeps one record per file, keyed by `notaId`. Tracks succession, the canonical file of each resource, aliases, expiry, and the denylist. |
+| `NotareumConformanceGate` | [ConformanceGate](conformance-gate.md) | Stateless validator called by every mint. Admits content only if it is well formed, inert, signed by its issuer, and admissible under the registry's state. |
+| `NotareumVerificationEngine` | [VerificationEngine](verification-engine.md) | Social verification: requests, validator attestations, quorum, and fee settlement. |
+| `NotareumValidatorStaking` | [ValidatorStaking](validator-staking.md) | Validator stakes, four tiers, daily limits, and the 14-day unbonding period. |
+| `NotareumSlashingManager` | [SlashingManager](slashing-manager.md) | Bonded disputes against validators, and slashing on a guilty verdict. |
+| `NotareumFeeManager` | [FeeManager](fee-manager.md) | Splits collected fees between a burn, the treasury, and validator rewards. |
+| `NotareumNOTAToken` | [NOTA Token](nota-token.md) | NOTA, the ERC-20 utility and governance token. |
+| `NotareumVeNOTA` | [veNOTA](venota.md) | Vote escrow. Each lock is an ERC-721 position with decaying voting power. |
+| `NotareumAccessManager` | [AccessManager](access-manager.md) | OpenZeppelin `AccessManager` with the protocol's named roles and function permissions. |
+
+`NotareumNotaTypes.sol` is not a deployed contract. It holds the structs, enums, and interfaces the registry, the gate, and the engine share, and the `NotaHash` library that derives `notaId` and `resourceId`, so the registry and the gate cannot disagree on either value.
 
 ```mermaid
 flowchart TB
-    subgraph Access
-        AM[AccessManager]
-    end
+    AM[AccessManager]
     subgraph Core
         NR[NotaRegistry]
+        CG[ConformanceGate]
         VE[VerificationEngine]
-        VS[ValidatorStaking]
     end
-    subgraph Tokens
-        NT[NOTA Token]
+    subgraph Economics
+        VS[ValidatorStaking]
+        SM[SlashingManager]
+        FM[FeeManager]
+    end
+    subgraph Token
+        NT[NOTA]
         VN[veNOTA]
     end
-    subgraph Economic
-        FM[FeeManager]
-        SM[SlashingManager]
-    end
-    AM --> NR
-    AM --> VE
-    AM --> VS
-    AM --> NT
-    AM --> VN
-    AM --> FM
-    AM --> SM
-    NR <--> VE
-    VE <--> VS
-    VS <--> NT
-    VS <--> VN
-    VS <--> SM
-    NR --> FM
-    VE --> FM
-    VS --> FM
-    SM --> NT
+    NR -->|check on every mint| CG
+    CG -->|reads types, limits, state rules| NR
+    VE -->|setStatus, setVerified| NR
+    VE -->|isValidator, recordVerification| VS
+    SM -->|slash| VS
+    NR -->|mint and alias fees| FM
+    VE -->|share of a rejected fee| FM
+    VS -->|holds staked NOTA| NT
+    VN -->|holds locked NOTA| NT
+    AM -.->|authorizes restricted functions| NR
+    AM -.-> VE
+    AM -.-> VS
+    AM -.-> SM
+    AM -.-> FM
+    AM -.-> NT
+    AM -.-> VN
 ```
 
-Each contract has a single responsibility. Cross-contract calls are explicit and trust-minimized: every downstream call is guarded by `AccessManager` role checks or by the immutable wiring set at initialization.
+## How a file is minted
 
-## Contracts
-
-| Solidity name | Docs | Responsibility |
-|---|---|---|
-| `NotareumAccessManager` | [access-manager](access-manager.md) | Role, timelock, and upgrade control |
-| `NotareumNotaRegistry` | [nota-registry](nota-registry.md) | Resource records, aliases, revocation |
-| `NotareumVerificationEngine` | [verification-engine](verification-engine.md) | Verification lifecycle and attestations |
-| `NotareumValidatorStaking` | [validator-staking](validator-staking.md) | Tiered staking, unstaking cooldown, rewards |
-| `NotareumNOTAToken` | [nota-token](nota-token.md) | ERC-20 $NOTA token |
-| `NotareumVeNOTA` | [venota](venota.md) | Vote-escrowed NOTA locks |
-| `NotareumFeeManager` | [fee-manager](fee-manager.md) | Per-operation fees, treasury routing |
-| `NotareumSlashingManager` | [slashing-manager](slashing-manager.md) | Misbehavior slashing, destination routing |
-
-## Upgrade model
-
-All state-bearing contracts use the UUPS proxy pattern (`UUPSUpgradeable`). The upgrade authority is `AccessManager`. This gives:
-
-1. **Implementation replaceability** without migrating storage.
-2. **Role-gated upgrades**: only the `UPGRADER` role can authorize an upgrade, and the role itself is held by a timelocked governance executor.
-3. **Per-contract upgrade telemetry** via the standard `Upgraded` event.
-
-The UUPS upgrade path is:
+A `.nota` file exists only once its content has been minted. There is no separate registration step: the mint transaction is the registry record.
 
 ```mermaid
 sequenceDiagram
-    participant Gov as Governance (veNOTA)
-    participant AM as AccessManager
-    participant Timelock
-    participant Proxy
-    Gov->>AM: propose(upgradeTo, newImpl)
-    AM->>Timelock: schedule(delay=7d)
-    Timelock-->>AM: executionWindow open
-    AM->>Proxy: upgradeToAndCall(newImpl)
-    Proxy->>Proxy: _authorizeUpgrade checks AM role
-    Proxy-->>Gov: Upgraded event
+    autonumber
+    participant I as Issuer
+    participant R as NotaRegistry
+    participant G as ConformanceGate
+    participant V as VerificationEngine
+    participant S as Staked validators
+
+    I->>G: check(), a free preflight
+    I->>I: sign the content (EIP-712)
+    I->>R: mint(nota, metadata, signature)
+    R->>G: check(nota, metadata, signature)
+    G-->>R: notaId, resourceId, controlProof
+    R-->>I: NotaMinted event, status REGISTERED
+    opt Social verification
+        I->>V: requestVerification(notaId, level)
+        S->>V: submitAttestation(notaId, approved)
+        V->>R: setVerified(notaId, level) once quorum approves
+    end
 ```
 
-See [AccessManager](access-manager.md) for role definitions and delays.
+Two identifiers come out of a mint:
 
-## Initialization
+- **`notaId`** identifies one minted file. It is the EIP-712 digest of the content under the registry's domain: name `Notareum`, version `1.1`, the chain ID, and the registry's address.
+- **`resourceId`** identifies the resource a file describes: `keccak256(abi.encodePacked(uint8 resourceType, uint256 chainId, bytes identifier))`. Several files can describe one resource. At most one of them is canonical.
 
-Every upgradeable contract exposes an `initialize(...)` method replacing the constructor, guarded by OpenZeppelin's `initializer` modifier. Deployment order matters because of cross-wiring:
+The `NotaMinted` event carries everything in the file, so any `.nota` file can be rebuilt byte for byte from the chain.
 
-1. `NotareumAccessManager`
-2. `NotareumNOTAToken` (owner set to AccessManager)
-3. `NotareumVeNOTA` (bound to NOTA token)
-4. `NotareumFeeManager` (bound to treasury + NOTA)
-5. `NotareumSlashingManager` (bound to NOTA, FeeManager)
-6. `NotareumValidatorStaking` (bound to NOTA, veNOTA, FeeManager, SlashingManager)
-7. `NotareumNotaRegistry` (bound to FeeManager)
-8. `NotareumVerificationEngine` (bound to NotaRegistry, ValidatorStaking, FeeManager, SlashingManager)
+## Registered is not verified
 
-The deployment script in `contracts/scripts/deploy.ts` performs these steps deterministically and writes the resulting addresses to `deployments/<network>/addresses.json`.
+A file's status is one of `REGISTERED`, `PENDING`, `VERIFIED`, `DISPUTED`, `REVOKED`, or `SUPERSEDED`.
 
-## Deployment addresses
+Every minted file is `REGISTERED`. That is registry verification: a contract checked the content against the gate's rules, and anyone can confirm the record with one read call. It says the file is well formed and signed. It does not say the content is true.
 
-Ethereum Sepolia is the current target testnet. Mainnet deployments are pending governance activation.
+`VERIFIED` is the outcome of social verification, the optional second stage in which a quorum of staked validators attests to the file. Contracts and applications that read the registry must check the status themselves and must not treat a registered file as a verified one.
 
-| Contract | Sepolia |
+## Deployment
+
+The contracts are not upgradeable. There are no proxies. A defect is fixed by deploying a new contract and migrating. The one component designed to be replaced is the Conformance Gate, which the registry points to and which `setConformanceGate` can swap.
+
+`scripts/deploy-all.ts` deploys in this order:
+
+1. `NotareumAccessManager`, with the deployer as initial admin
+2. `NotareumNOTAToken`, which mints the initial supply to the deployer
+3. `NotareumVeNOTA`
+4. `NotareumValidatorStaking`
+5. `NotareumNotaRegistry`
+6. `NotareumConformanceGate`, bound to the registry, then `setConformanceGate` on the registry
+7. `NotareumFeeManager`
+8. `NotareumSlashingManager`
+9. `NotareumVerificationEngine`
+10. `configureAllPermissions` on the access manager, which maps every restricted function to its role
+
+The gate is deployed after the registry because it is bound to the registry's address. Minting reverts with `ConformanceGateNotSet` until step 6 has run.
+
+The script leaves two things undone:
+
+- **It grants no roles.** Until the VerificationEngine holds `ROLE_OPERATOR` it cannot change a file's status, so `requestVerification` reverts. The SlashingManager needs `ROLE_SLASHING_ARBITRATOR` before a guilty verdict can slash a stake. See [AccessManager](access-manager.md).
+- **The deployer is the registry's fee collector and the fee manager's treasury.** Both must be changed before a deployment is used for anything real.
+
+No deployment addresses are published. See [Contract Addresses](../reference/contract-addresses.md).
+
+## Access control and pausing
+
+Every privileged function carries OpenZeppelin's `restricted` modifier and answers to the one `NotareumAccessManager`. The gate has no privileged functions and no storage, so it is not access managed. Roles and the function-to-role mapping are on the [AccessManager](access-manager.md) page.
+
+Every contract except the gate and the access manager can be paused by `ROLE_PAUSER`. Pausing stops the user-facing functions: `mint`, `revoke`, `requestVerification`, `submitAttestation`, `reportValidator`, `stake`, `requestUnstake`, `createLock`, and token transfers. Configuration functions, including `setConformanceGate` and the denylist, stay callable while paused, because the incident procedure depends on them. Reads always work. While the registry is paused no `.nota` file can be created.
+
+## Events
+
+Indexers follow these events. Each contract page gives the full signatures.
+
+| Contract | Events |
 |---|---|
-| AccessManager | TBD (Sepolia) |
-| NotaRegistry | TBD (Sepolia) |
-| VerificationEngine | TBD (Sepolia) |
-| ValidatorStaking | TBD (Sepolia) |
-| NOTA Token | TBD (Sepolia) |
-| veNOTA | TBD (Sepolia) |
-| FeeManager | TBD (Sepolia) |
-| SlashingManager | TBD (Sepolia) |
+| NotaRegistry | `NotaMinted`, `StatusChanged`, `NotaRevoked`, `CanonicalChanged`, `AliasRegistered`, `MintFeesCollected`, `ConformanceGateUpdated`, `ResourceDenylistUpdated`, `IssuerDenylistUpdated`, `ResourceTypeAdded`, `ResourceTypeRemoved`, and one per fee or limit setter |
+| VerificationEngine | `VerificationRequested`, `AttestationSubmitted`, `VerificationResolved`, `FeeManagerUpdated` |
+| ValidatorStaking | `Staked`, `UnstakeRequested`, `UnstakeCompleted`, `RewardsClaimed`, `ValidatorSlashed`, `RewardsAccrued`, `VerificationRecorded` |
+| SlashingManager | `DisputeReported`, `DisputeResolved`, `DisputeDismissed`, `BurnAddressUpdated` |
+| FeeManager | `FeeCollected`, `FeesDistributed`, `ValidatorRewardClaimed`, `BurnRateUpdated`, `TreasuryRateUpdated`, `TreasuryUpdated`, `BurnAddressUpdated` |
+| NOTA | ERC-20 `Transfer` and `Approval`, the ERC20Votes delegation events, `Minted`, `Burned` |
+| veNOTA | ERC-721 `Transfer` and `Approval`, `LockCreated`, `LockAmountIncreased`, `LockExtended`, `Withdrawn` |
+| AccessManager | The OpenZeppelin `AccessManager` events, and `PermissionsConfigured` |
 
-See [Contract Addresses reference](../reference/contract-addresses.md) for the canonical `addresses.json` fetch pattern consumed by all SDKs.
+Every pausable contract also emits `ContractPaused` and `ContractUnpaused`.
 
-## Audit status
+## Parameters in the code
 
-The contracts are undergoing audit engagements with the following scope:
+These are constants or constructor defaults in the repository. The [protocol specification](https://github.com/notareum/protocol) is the authority on what they should be.
 
-- Full source audit of all nine core contracts.
-- Formal verification of core invariants (resource uniqueness, verification quorum, stake accounting, lock monotonicity).
-- Economic review of fee and slashing parameters under adversarial conditions.
+**Social verification** (`NotareumVerificationEngine`)
 
-Audit reports are published at `github.com/notareum/audits` under each completed engagement. Until the first mainnet audit completes, contracts are flagged alpha and deployed only on testnets with clearly labeled faucet-funded tokens.
+| Level | Quorum | Approval threshold | Fee |
+|---|---|---|---|
+| `BASIC` | 3 validators | 67% | 100 NOTA |
+| `ENHANCED` | 7 validators | 75% | 500 NOTA |
+| `INSTITUTIONAL` | 15 validators | 75% | 2,000 NOTA |
 
-## Invariants enforced
+**Validator tiers** (`NotareumValidatorStaking`)
 
-Across the stack:
+| Tier | Minimum stake | Daily limit | Slash rate | Reward multiplier |
+|---|---|---|---|---|
+| `BASIC` | 10,000 NOTA | 100 | 25% | 1.0x |
+| `PROFESSIONAL` | 50,000 NOTA | 500 | 35% | 1.5x |
+| `ENTERPRISE` | 250,000 NOTA | 2,500 | 50% | 2.5x |
+| `INSTITUTIONAL` | 1,000,000 NOTA | Unlimited | 75% | 4.0x |
 
-- **Resource uniqueness**: `resourceId = keccak256(abi.encodePacked(type, chainId, identifier))` maps to at most one registry entry.
-- **Attestation once-per-round**: a validator can submit at most one attestation per `(resourceId, round)`.
-- **Stake monotonic inside a tier**: a validator inside a tier cannot go below the tier minimum without triggering tier downgrade or slashing.
-- **Lock monotonicity in veNOTA**: a lock can be extended or topped up, never reduced while active.
-- **Fee conservation**: every fee collected is routed to exactly one destination (treasury, burn, disputer), summing to 100% of the collected amount.
+**Everything else**
 
-Each contract's docs page restates the invariants it owns and the test files that guard them.
-
-## Gas profile
-
-The protocol targets production gas budgets for typical operations. Current benchmarks (Solidity 0.8.24, viaIR, optimizer 200 runs, EVM Shanghai):
-
-| Operation | Gas (approx) |
+| Parameter | Value |
 |---|---|
-| `registerResource` | 180k – 240k |
-| `updateResource` | 75k – 110k |
-| `revokeResource` | 45k – 55k |
-| `requestVerification` | 120k |
-| `submitAttestation` | 95k |
-| `finalizeRequest` | 140k + N × 20k per attestation aggregated |
-| `stake` | 130k |
-| `unstake` (cooldown start) | 80k |
-| `claimRewards` | 70k |
-| veNOTA `createLock` | 160k |
+| NOTA initial supply | 1,000,000,000 |
+| Unbonding period | 14 days |
+| veNOTA lock | 91 days to 1,461 days, up to 10x voting power |
+| Gate ruleset | 1 |
+| Mint window and clock skew | 24 hours and 15 minutes |
+| `mintFee` | 0 at deployment, hard cap 10 NOTA |
+| Alias fee | Set by the registry's constructor; `deploy-all.ts` passes 100 NOTA |
+| Rejected verification request | 50% of the fee refunded |
+| Dispute bond | 1,000, 5,000, or 25,000 NOTA by level |
+| Reporter reward | 10% of the slashed amount |
+| Burn and treasury rates | 10% and 20% by default, capped at 50% each |
 
-The aggregation path in `VerificationEngine` scales linearly with the number of attestations; at the 15-validator institutional quorum the finalize cost is approximately 440k gas.
+## Where the code trails the specification
 
-## Event model
+These pages follow the specification and mark each difference where it occurs. The v1.1 draft states rules that the contracts do not implement yet:
 
-All state changes emit strongly-typed events consumable by indexers:
-
-- `NotaRegistry`: `ResourceRegistered`, `ResourceUpdated`, `ResourceRevoked`, `AliasSet`.
-- `VerificationEngine`: `VerificationRequested`, `AttestationSubmitted`, `VerificationFinalized`, `DisputeOpened`, `DisputeResolved`.
-- `ValidatorStaking`: `Staked`, `UnstakeRequested`, `Unstaked`, `TierChanged`, `RewardsClaimed`.
-- `NOTAToken`: standard ERC-20 + `Minted`, `Burned`.
-- `veNOTA`: `LockCreated`, `LockIncreased`, `LockExtended`, `LockWithdrawn`.
-- `FeeManager`: `FeeCollected`, `FeeParametersUpdated`, `TreasuryUpdated`.
-- `SlashingManager`: `Slashed`, `SlashReported`.
-- `AccessManager`: standard OZ `RoleGranted`, `RoleRevoked`, `TargetAdminDelayUpdated`.
-
-Indexers such as The Graph subgraphs in `contracts/subgraph` consume these directly.
+- **Request expiry.** A social verification request has no `deadline`, and there is no `expireRequest` or `setRequestTimeout`. A request that never reaches quorum leaves its file `PENDING`.
+- **Signature size.** The gate does not cap a signature at 4,096 bytes.
+- **Gate replacement role.** `setConformanceGate` answers to `ROLE_PROTOCOL_ADMIN`. The dedicated `ROLE_GATE_ADMIN` with its 7-day execution delay does not exist.
+- **Content reports.** `NotareumSlashingManager` handles disputes against validators only. `reportNota` and its resolution functions are not implemented, so nothing moves a file to `DISPUTED` yet.
+- **Mint fee accounting.** `NotareumFeeManager.FeeType` has no `MINT` member, and fees that reach the fee manager by plain transfer are not added to the balance it distributes.
+- **Fee manager access.** `collectFee` and `distributeFees` are specified as `ROLE_OPERATOR` functions but do not carry the `restricted` modifier.
+- **Dispute subject.** `reportValidator` names its `bytes32` argument `resourceId` where the specification says `notaId`.
 
 ## Local development
 
+Requires Node.js 18 or newer.
+
 ```bash
-git clone github.com/notareum/contracts
+git clone https://github.com/notareum/contracts.git
 cd contracts
-pnpm install
-pnpm hardhat test
-pnpm hardhat deploy --network sepolia
+npm install
 ```
 
-The Hardhat configuration includes mainnet forking for integration tests and deterministic deployment ordering via `hardhat-deploy`.
+```bash
+npm run compile
+npm test
+```
+
+To deploy to a local node, start one and run the deployment script against it:
+
+```bash
+npx hardhat node
+```
+
+```bash
+npx hardhat run scripts/deploy-all.ts --network localhost
+```
+
+The script prints every address when it finishes. `hardhat.config.ts` defines only the `hardhat` and `localhost` networks.
+
+## Using the contracts from an application
+
+Application code does not need the contracts repository. The TypeScript SDK ships the ABI of all nine contracts as typed constants and wraps the mint flow, registry reads, social verification, staking, and governance.
+
+```typescript
+import { NotareumNotaRegistryABI, NotareumConformanceGateABI } from "@notareum/sdk";
+```
+
+See [TypeScript SDK: Getting Started](../sdks/typescript/getting-started.md).
+
+## Audit status
+
+No audit report is published. The specification requires three independent audits, formal verification of the verification engine, the staking contract, and the gate's text-safety and signature rules, and a bug bounty on testnet before any mainnet deployment. See [Security](../protocol/security.md).
 
 ## Related pages
 
 - [NotaRegistry](nota-registry.md)
+- [ConformanceGate](conformance-gate.md)
 - [VerificationEngine](verification-engine.md)
-- [ValidatorStaking](validator-staking.md)
 - [AccessManager](access-manager.md)
+- [Minting and the Conformance Gate](../protocol/minting-and-conformance-gate.md)
 - [Contract Addresses](../reference/contract-addresses.md)

@@ -1,213 +1,236 @@
 # ValidatorStaking
 
-The `ValidatorStaking` contract (Solidity name `NotareumValidatorStaking`) manages the NOTA-denominated stakes that validators post to participate in the network. It enforces tier thresholds, tracks active stake, applies unstake cooldowns, distributes attestation rewards, and exposes the `isActive`/`tierOf` view functions that `VerificationEngine` relies on when admitting attestations.
+`NotareumValidatorStaking` holds the NOTA that validators stake to take part in social verification. It assigns one of four tiers from the staked amount, enforces a daily limit on attestations, applies a 14-day unbonding period to withdrawals, and lets the slashing manager take stake from a validator found guilty in a dispute.
+
+Staking is carried over unchanged from v1.0 in protocol v1.1 (draft). The protocol-level explanation is in [Staking and Tiers](../protocol/staking-and-tiers.md).
 
 ## Tiers
 
-Four tiers, each with a minimum stake, daily attestation cap, reward multiplier, and slash rate:
+A tier is assigned automatically from the total staked amount. A validator cannot choose or override it.
 
-| Tier | Minimum stake (NOTA) | Daily attestations | Reward multiplier | Max slash rate |
-|---|---:|---:|---:|---:|
-| Basic | 10,000 | 10 | 1.0× | 10% |
-| Professional | 50,000 | 50 | 1.5× | 15% |
-| Enterprise | 250,000 | 200 | 2.0× | 20% |
-| Institutional | 1,000,000 | unlimited | 2.5× | 25% |
+| Tier | Enum value | Minimum stake | Daily limit | Slash rate | Reward multiplier |
+|---|---|---|---|---|---|
+| `NONE` | 0 | Below 10,000 NOTA | Not a validator | | |
+| `BASIC` | 1 | 10,000 NOTA | 100 | 25% | 1.0x |
+| `PROFESSIONAL` | 2 | 50,000 NOTA | 500 | 35% | 1.5x |
+| `ENTERPRISE` | 3 | 250,000 NOTA | 2,500 | 50% | 2.5x |
+| `INSTITUTIONAL` | 4 | 1,000,000 NOTA | Unlimited | 75% | 4.0x |
 
-Higher tiers carry higher trust, higher income potential, and higher downside on misbehavior. These parameters are governance-adjustable via [FeeManager](fee-manager.md) and [SlashingManager](slashing-manager.md) respectively; the values above are the initial constants.
+An account is an active validator while its stake is at least `BASIC_MIN`. The tier is recomputed on every stake, unstake request, and slash, with no fee or delay.
+
+```solidity
+uint256 public constant UNBONDING_PERIOD = 14 days;
+
+uint256 public constant BASIC_MIN         = 10_000 * 10 ** 18;
+uint256 public constant PROFESSIONAL_MIN  = 50_000 * 10 ** 18;
+uint256 public constant ENTERPRISE_MIN    = 250_000 * 10 ** 18;
+uint256 public constant INSTITUTIONAL_MIN = 1_000_000 * 10 ** 18;
+
+uint256 public constant BASIC_SLASH_BPS         = 2500;
+uint256 public constant PROFESSIONAL_SLASH_BPS  = 3500;
+uint256 public constant ENTERPRISE_SLASH_BPS    = 5000;
+uint256 public constant INSTITUTIONAL_SLASH_BPS = 7500;
+
+uint256 public constant BASIC_REWARD_MUL         = 1000;
+uint256 public constant PROFESSIONAL_REWARD_MUL  = 1500;
+uint256 public constant ENTERPRISE_REWARD_MUL    = 2500;
+uint256 public constant INSTITUTIONAL_REWARD_MUL = 4000;
+
+uint256 public constant BASIC_DAILY_LIMIT         = 100;
+uint256 public constant PROFESSIONAL_DAILY_LIMIT  = 500;
+uint256 public constant ENTERPRISE_DAILY_LIMIT    = 2500;
+uint256 public constant INSTITUTIONAL_DAILY_LIMIT = type(uint256).max;
+```
+
+Reward multipliers are scaled by 1000. They are defined for future stake-weighted reward distribution and are not applied yet: the verification engine divides a fee equally among approving validators.
+
+## Where the tokens are
+
+```mermaid
+flowchart LR
+    W["Validator's wallet"] -->|stake| S["Staked, counts toward the tier"]
+    S -->|requestUnstake| U["Unbonding for 14 days"]
+    U -->|completeUnstake| W
+    S -->|slash| M["SlashingManager"]
+```
+
+Only staked tokens count toward the tier and can be slashed. A validator can have stake and unbonding requests at the same time.
 
 ## Data structures
 
 ```solidity
+enum Tier { NONE, BASIC, PROFESSIONAL, ENTERPRISE, INSTITUTIONAL }
+
 struct ValidatorInfo {
-    uint256 stake;              // effective bonded stake
-    uint256 pendingUnstake;     // amount in cooldown
-    uint64  unstakeUnlockAt;    // timestamp when pending is withdrawable
-    uint64  registeredAt;
-    uint64  lastAttestationAt;
-    uint32  attestationsToday;
-    uint32  dayOfYear;          // rotates daily-cap window
-    Tier    tier;
-    bool    active;
+    uint256 stakedAmount;
+    Tier tier;
+    uint256 accuracyNumerator;
+    uint256 accuracyDenominator;
+    uint256 verificationCount;
+    uint256 rewardsAccrued;
+    uint256 dailyVerifications;
+    uint256 lastResetDay;
 }
 
-enum Tier { Basic, Professional, Enterprise, Institutional }
+struct UnbondingRequest {
+    uint256 amount;
+    uint256 releaseTime;
+    bool claimed;
+}
 ```
 
-`tier` is derived from `stake` at every state transition; validators cannot override it.
+`stakedAmount` excludes amounts that are unbonding. The two accuracy fields are reserved and are not written by the current code.
 
-## Lifecycle
-
-```mermaid
-stateDiagram-v2
-    [*] --> Unregistered
-    Unregistered --> Active: stake(>= 10k)
-    Active --> Active: stake (tier up)
-    Active --> Cooldown: unstake(x)
-    Cooldown --> Active: claim remaining (partial)
-    Cooldown --> Exited: withdrawPending (full)
-    Active --> Slashed: SlashingManager.slash
-    Slashed --> Active: stake again (if above minimum)
-    Slashed --> Exited: unstake remainder
-```
-
-## Functions
+## Validator functions
 
 ### `stake`
 
 ```solidity
-function stake(uint256 amount) external;
+function stake(uint256 amount) external whenNotPaused;
 ```
 
-Transfers `amount` NOTA from the caller to the contract (requires prior `approve`) and increases the caller's bonded stake. If the caller is new, registers them as an active validator. Recomputes tier based on the new total. Emits `Staked(validator, amount, newStake, newTier)`.
+Transfers `amount` NOTA from the caller, who must have approved the staking contract, and adds it to the caller's stake. The new total must be at least `BASIC_MIN`, otherwise the call reverts with `BelowMinimumStake`. An existing validator can add to their stake, which may raise the tier. Emits `Staked(validator, amount, tier)`.
 
-Reverts if the new stake is below the Basic tier minimum (the caller stays unregistered until they reach 10,000 NOTA).
-
-### `unstake`
+### `requestUnstake`
 
 ```solidity
-function unstake(uint256 amount) external;
+function requestUnstake(uint256 amount) external whenNotPaused;
 ```
 
-Moves `amount` NOTA from `stake` to `pendingUnstake` and starts the cooldown. Tier is recomputed on the remaining bonded stake. If the remaining stake falls below the Basic minimum, the validator becomes inactive immediately but can still claim pending after cooldown.
+Reduces the caller's stake by `amount` at once, recomputes the tier, and creates an `UnbondingRequest` that matures after `UNBONDING_PERIOD`. If the remaining stake falls below `BASIC_MIN`, the account stops being an active validator immediately. Reverts with `NotAValidator` if the caller has no stake and with `InsufficientStake` if `amount` exceeds it. Emits `UnstakeRequested(validator, amount, releaseTime)`.
 
-Cooldown is tier-dependent:
-
-| Tier | Cooldown |
-|---|---:|
-| Basic | 14 days |
-| Professional | 21 days |
-| Enterprise | 28 days |
-| Institutional | 42 days |
-
-Emits `UnstakeRequested(validator, amount, unlockAt)`.
-
-### `withdrawPending`
+### `completeUnstake`
 
 ```solidity
-function withdrawPending() external;
+function completeUnstake() external whenNotPaused;
 ```
 
-After cooldown, transfers all `pendingUnstake` back to the validator. Emits `Unstaked(validator, amount)`.
+Transfers every matured, unclaimed unbonding request to the caller in one call. Each request matures on its own `releaseTime`. Reverts with `NothingToClaim` if none has matured. Emits `UnstakeCompleted(validator, amount)`.
 
 ### `claimRewards`
 
 ```solidity
-function claimRewards() external returns (uint256 amount);
+function claimRewards() external whenNotPaused;
 ```
 
-Transfers accumulated attestation rewards (from `VerificationEngine`) and staking yield to the validator. Rewards accrue as the validator submits attestations on finalized requests, weighted by the tier multiplier. Emits `RewardsClaimed(validator, amount)`.
+Transfers the caller's `rewardsAccrued` and resets it to zero. Reverts with `NothingToClaim` if there is nothing accrued. Emits `RewardsClaimed(validator, amount)`.
 
-### `isActive` / `tierOf`
+In the current contracts no contract calls `accrueRewards`, so this balance stays at zero. Validators are paid in two other places: the verification engine transfers an approved request's fee directly to the approving validators, and the fee manager holds each validator's share of distributed fees until it is claimed with `claimReward` there. See [VerificationEngine](verification-engine.md) and [FeeManager](fee-manager.md).
+
+## Functions for other contracts
 
 ```solidity
-function isActive(address validator) external view returns (bool);
-function tierOf(address validator) external view returns (Tier);
+function slash(address validator, uint256 amount) external restricted;
+function accrueRewards(address validator, uint256 amount) external restricted;
+function recordVerification(address validator) external restricted;
 ```
 
-Used by `VerificationEngine.submitAttestation` to gate admittance. `isActive` returns true only when the validator has bonded stake at or above the Basic minimum and is not currently under a slashing freeze.
+| Function | Role | Caller | Effect |
+|---|---|---|---|
+| `slash` | `ROLE_SLASHING_ARBITRATOR` | SlashingManager | Reduces the stake by `amount`, capped at the current stake, recomputes the tier, and transfers the slashed tokens to the caller. Emits `ValidatorSlashed`. |
+| `accrueRewards` | `ROLE_OPERATOR` | Reserved | Adds `amount` to the validator's `rewardsAccrued`. Emits `RewardsAccrued`. |
+| `recordVerification` | `ROLE_OPERATOR` | VerificationEngine | Counts one attestation against the validator's daily limit. Emits `VerificationRecorded`. |
 
-### Governance-only setters
+These three are not blocked by a pause.
+
+## Daily limit
+
+Each attestation calls `recordVerification`. The day is `block.timestamp / 86400`, a UTC calendar day:
+
+- If the validator's `lastResetDay` is before today, `dailyVerifications` is reset to zero.
+- If `dailyVerifications` has reached the tier's limit, the call reverts with `DailyLimitExceeded`, and so does the attestation.
+- Otherwise `dailyVerifications` and `verificationCount` are incremented.
+
+`INSTITUTIONAL` validators have no limit.
+
+## Slashing and unbonding
+
+`slash` reduces `stakedAmount`. Tokens already in an unbonding request are not slashable. This is a known limitation: the 14-day unbonding period is there so that a validator cannot misbehave and withdraw before a dispute is resolved, and it protects only the stake that has not been requested back.
+
+A slash that takes a validator below a tier minimum downgrades the tier at once. Below `BASIC_MIN` the account is no longer an active validator.
+
+## Views
 
 ```solidity
-function setTierMinimum(Tier tier, uint256 minStake) external; // role: VALIDATOR_ADMIN
-function setCooldown(Tier tier, uint64 seconds_) external;     // role: VALIDATOR_ADMIN
-function setDailyAttestationCap(Tier tier, uint32 cap) external; // role: VALIDATOR_ADMIN
-function setRewardMultiplier(Tier tier, uint16 bps) external;  // role: VALIDATOR_ADMIN
+function getValidatorInfo(address validator) external view returns (ValidatorInfo memory);
+function isValidator(address validator) external view returns (bool);
+function slashRateForTier(Tier tier) external pure returns (uint256 slashBps);
+function getUnbondingRequests(address validator) external view returns (UnbondingRequest[] memory);
 ```
 
-All setters are delay-gated through [AccessManager](access-manager.md).
-
-## Tier upgrade and downgrade
-
-Tier recomputation is pure and synchronous: every `stake`, `unstake`, or slashing event recalculates `tier` from the resulting bonded amount. There is no upgrade application, fee, or delay beyond the stake transfer itself. A validator at Professional who stakes an additional 200,000 NOTA is instantly Enterprise; a validator slashed below the Enterprise minimum is instantly Professional.
-
-The engine also records `Tier priorTier` in the event when the tier changes:
-
-```solidity
-event TierChanged(address indexed validator, Tier priorTier, Tier newTier, uint256 stake);
-```
-
-## Cooldown interaction with slashing
-
-If a validator is slashed while funds are in `pendingUnstake`, slashing applies to `stake + pendingUnstake` in that order. A validator cannot escape slashing by pre-emptively initiating unstake; the cooldown is long enough to cover normal dispute windows plus safety margin.
-
-## Rewards model
-
-Each finalized approval on `VerificationEngine` credits all approving validators according to:
-
-```
-reward_i = baseReward(level) * multiplier(tier_i) / sum(multiplier(tier_j))
-```
-
-where the sum is over approving validators. This allocates a fixed pool per attestation round proportional to tier weight. Base rewards per level are governance-set and funded from `FeeManager` out of the verification fee.
-
-A periodic staking yield is also distributed from the treasury allocation for validator incentives:
-
-```
-yield_i = stake_i * annualYieldBps / 10000 * elapsed / 365d
-```
-
-Rewards accrue off-book (in a `rewards[validator]` counter) and materialize on `claimRewards`.
-
-## Daily attestation cap
-
-The cap prevents a single cheap validator from dominating a request's attestation slots. The contract rotates `dayOfYear` every 24 hours (`block.timestamp / 86400 % 366`) and resets per-validator counters. `Institutional` validators have `cap = 0`, which the engine interprets as unlimited.
-
-## Access by other contracts
-
-```solidity
-// Called only by VerificationEngine
-function recordAttestation(address validator) external;
-function creditAttestationReward(address validator, uint256 amount) external;
-
-// Called only by SlashingManager
-function applySlash(address validator, uint256 amount) external returns (uint256 slashed);
-```
-
-These interfaces are gated via `AccessManager` to the exact contract address of `VerificationEngine` or `SlashingManager`, wired at initialization.
+`isValidator` is true when the stake is at least `BASIC_MIN`. The verification engine uses it to admit attestations, and the slashing manager uses it to accept a dispute. `slashRateForTier` returns the `BASIC` rate for `NONE`.
 
 ## Events
 
 ```solidity
-event Staked(address indexed validator, uint256 amount, uint256 newStake, Tier newTier);
-event UnstakeRequested(address indexed validator, uint256 amount, uint64 unlockAt);
-event Unstaked(address indexed validator, uint256 amount);
+event Staked(address indexed validator, uint256 amount, Tier tier);
+event UnstakeRequested(address indexed validator, uint256 amount, uint256 releaseTime);
+event UnstakeCompleted(address indexed validator, uint256 amount);
 event RewardsClaimed(address indexed validator, uint256 amount);
-event TierChanged(address indexed validator, Tier priorTier, Tier newTier, uint256 stake);
-event SlashApplied(address indexed validator, uint256 slashed, Tier newTier);
+event ValidatorSlashed(address indexed validator, uint256 slashedAmount);
+event RewardsAccrued(address indexed validator, uint256 amount);
+event VerificationRecorded(address indexed validator, uint256 totalCount);
+event ContractPaused(address indexed by);
+event ContractUnpaused(address indexed by);
 ```
+
+## Errors
+
+| Error | Raised when |
+|---|---|
+| `ZeroAmount()` | `stake` or `requestUnstake` with an amount of zero. |
+| `ZeroAddress()` | The constructor was given a zero token address. |
+| `BelowMinimumStake(uint256 provided, uint256 minimum)` | `stake` would leave the total below `BASIC_MIN`. |
+| `NotAValidator(address validator)` | The account has no stake. |
+| `InsufficientStake(uint256 requested, uint256 available)` | `requestUnstake` for more than is staked. |
+| `NothingToClaim()` | `completeUnstake` with no matured request, or `claimRewards` with nothing accrued. |
+| `DailyLimitExceeded(address validator, uint256 limit)` | The validator has reached the tier's daily limit. |
+
+The contract also declares `NothingToUnstake()`, `UnbondingNotComplete(uint256 releaseTime, uint256 current)`, and `AlreadyRegistered(address validator)`. The current code does not raise them.
+
+## Access control
+
+| Function | Role |
+|---|---|
+| `slash` | `ROLE_SLASHING_ARBITRATOR` |
+| `accrueRewards`, `recordVerification` | `ROLE_OPERATOR` |
+| `pause`, `unpause` | `ROLE_PAUSER` |
+
+`stake`, `requestUnstake`, `completeUnstake`, and `claimRewards` are open to any account and are blocked while the contract is paused.
 
 ## SDK usage
 
+The TypeScript SDK wraps the contract as `ntm.staking`. Amounts are in NOTA wei, as `bigint`. Write methods return the transaction hash.
+
 ```typescript
-import { Notareum } from "@notareum/sdk";
+import { Contract } from "ethers";
+import { Notareum, StakingTier } from "@notareum/sdk";
 
 const ntm = Notareum({ provider, signer, contracts });
+const me = await signer.getAddress();
+const amount = 50_000n * 10n ** 18n;
 
-// Approve and stake
-await ntm.nota.approve(ntm.staking.address, parseNota("50000"));
-await ntm.staking.stake(parseNota("50000"));
+// The staking contract pulls the tokens, so approve it first.
+const token = new Contract(
+  contracts.notaToken,
+  ["function approve(address spender, uint256 value) returns (bool)"],
+  signer,
+);
+await (await token.approve(contracts.validatorStaking, amount)).wait();
 
-// Check tier
-const tier = await ntm.staking.tierOf(myAddr); // "Professional"
-const info = await ntm.staking.getValidator(myAddr);
+await ntm.staking.stake(amount);
 
-// Begin unstake (enters cooldown)
-await ntm.staking.unstake(parseNota("20000"));
+const info = await ntm.staking.getValidatorInfo(me);
+console.log(info.tier === StakingTier.PROFESSIONAL, info.stakedAmount);
 
-// After cooldown
-await ntm.staking.withdrawPending();
+// Attestations left today. null means no limit.
+const remaining = await ntm.staking.getDailyVerificationsRemaining(me);
 
-// Claim accrued rewards
-const claimed = await ntm.staking.claimRewards();
+// Start unbonding, then withdraw after 14 days.
+await ntm.staking.requestUnstake(20_000n * 10n ** 18n);
+const requests = await ntm.staking.getUnbondingRequests(me);
+await ntm.staking.completeUnstake();
 ```
-
-## Invariants
-
-1. `stake + pendingUnstake` equals the sum of contract deposits minus withdrawals per validator.
-2. `tier == tierFromStake(stake)` at every function exit.
-3. A validator's daily attestation count never exceeds `dailyCap(tier)` within a 24-hour window.
-4. `pendingUnstake` cannot be claimed before `unstakeUnlockAt`.
 
 ## Related pages
 
@@ -215,4 +238,5 @@ const claimed = await ntm.staking.claimRewards();
 - [SlashingManager](slashing-manager.md)
 - [FeeManager](fee-manager.md)
 - [NOTA Token](nota-token.md)
-- [Staking and Tiers protocol doc](../protocol/staking-and-tiers.md)
+- [Staking and Tiers](../protocol/staking-and-tiers.md)
+- [TypeScript SDK: Staking](../sdks/typescript/staking.md)

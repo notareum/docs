@@ -1,195 +1,233 @@
 # AccessManager
 
-The `AccessManager` contract (Solidity name `NotareumAccessManager`) is the single source of role and timelock authority for the Notareum protocol. Every other contract inherits from OpenZeppelin's `AccessManagedUpgradeable` and defers role checks to this central manager. Consolidating authority here gives one auditable surface for every privileged operation in the system: who can call what function, on which contract, after which delay.
+`NotareumAccessManager` decides who may call the privileged functions of every other protocol contract. It is OpenZeppelin's `AccessManager` (Contracts 5.x) with two additions: named constants for the protocol's roles, and convenience functions that map each restricted function to its role.
 
-Notareum uses OpenZeppelin's `AccessManager` (v5.x API) directly with protocol-specific configuration; no custom forks.
+This page describes the contract as specified in protocol v1.1 (draft). Roles and governance are explained in [Governance](../protocol/governance.md).
 
-## Why a central manager
+## How it works
 
-The older `AccessControl` pattern distributes role state across every contract. This is operationally costly: granting a cross-contract role change requires coordinated governance proposals on each contract, and changes to timelock semantics require contract-by-contract migration. `AccessManager` inverts the model:
+Every protocol contract with privileged functions extends OpenZeppelin's `AccessManaged` and marks those functions `restricted`. When one is called, the contract asks the access manager whether the caller may call that function. The manager holds two tables:
 
-1. Every protected function declares a single `uint64 roleId` required to call it.
-2. `AccessManager` stores the mapping from `(address accountOrContract, roleId) → membership` and the mapping from `(targetContract, selector) → requiredRoleId`.
-3. Per-target delays are stored in the same contract.
-4. A single governance action can change role memberships, function targets, or delays across the entire protocol.
+- which accounts are members of which role, and with what execution delay;
+- which role each `(contract, function selector)` pair requires.
 
-## Defined roles
+No contract keeps role state of its own, and none has an owner that bypasses the manager. One place answers the question of who can do what.
 
-| Role | `uint64 roleId` | Purpose |
-|---|---:|---|
-| `PROTOCOL_ADMIN` | `1` | Pause/unpause, rate table changes, high-level protocol config |
-| `VALIDATOR_ADMIN` | `2` | Stake minima, cooldown, daily caps, reward multipliers |
-| `TREASURY_ADMIN` | `3` | Fee tables, split ratios, treasury and validator pool routing |
-| `UPGRADER` | `4` | UUPS `upgradeTo` across all proxies |
-| `SLASHER` | `5` | Manual slashing invocations (dispute judge, watchdog) |
-| `MINTER` | `6` | `NOTA.mint` post-genesis (held by governance timelock) |
-| `FEE_MANAGER` | `7` | `NOTA.protocolBurn` (held by FeeManager contract) |
-| `PUBLIC_ROLE` | `0` | Reserved by OZ for unrestricted functions |
+The Conformance Gate is the exception: it has no privileged functions and is not access managed.
 
-All roles except `FEE_MANAGER` are intended to be held by timelocked governance executors. `FEE_MANAGER` is held by the `FeeManager` contract address.
-
-## Delay schedule
-
-Role grants, target function updates, and proxy upgrades all go through delays configured in `AccessManager`. Default delays:
-
-| Operation | Delay |
-|---|---:|
-| Grant `PROTOCOL_ADMIN` | 14 days |
-| Grant `VALIDATOR_ADMIN` | 14 days |
-| Grant `TREASURY_ADMIN` | 14 days |
-| Grant `UPGRADER` | 14 days |
-| Grant `SLASHER` | 7 days |
-| Grant `MINTER` | 14 days |
-| Pause (emergency) | 0 (immediate) |
-| Unpause | 24 hours |
-| Fee table change | 14 days |
-| Slashing rate change | 14 days |
-| Proxy upgrade | 7 days |
-
-Governance proposals schedule operations through the manager; execution is permissionless after the delay elapses.
-
-## Function selector gating
-
-For each protocol function that should be role-gated, `AccessManager` stores the required role:
+## Roles
 
 ```solidity
-// At deployment
-acc.setTargetFunctionRole(
-    address(notaRegistry),
-    [NotaRegistry.pause.selector, NotaRegistry.unpause.selector],
-    PROTOCOL_ADMIN
-);
-acc.setTargetFunctionRole(
-    address(feeManager),
-    [FeeManager.setFeeTable.selector, FeeManager.setSplit.selector],
-    TREASURY_ADMIN
-);
-acc.setTargetFunctionRole(
-    address(validatorStaking),
-    [ValidatorStaking.setTierMinimum.selector, ValidatorStaking.setCooldown.selector],
-    VALIDATOR_ADMIN
-);
+uint64 public constant ROLE_ADMIN               = 0;
+uint64 public constant ROLE_PROTOCOL_ADMIN      = 1;
+uint64 public constant ROLE_FEE_MANAGER         = 2;
+uint64 public constant ROLE_SLASHING_ARBITRATOR = 3;
+uint64 public constant ROLE_TREASURY            = 4;
+uint64 public constant ROLE_PAUSER              = 5;
+uint64 public constant ROLE_OPERATOR            = 6;
 ```
 
-The `restricted` modifier on each protocol function reads the selector and consults `AccessManager.hasRole(currentRole(selector), msg.sender)`.
+| ID | Role | Purpose |
+|---|---|---|
+| 0 | `ROLE_ADMIN` | Root admin. Grants and revokes roles and can reassign any function to another role. This is OpenZeppelin's `ADMIN_ROLE`. |
+| 1 | `ROLE_PROTOCOL_ADMIN` | Protocol configuration: fees and limits, resource types, denylist removals, burn and treasury rates and addresses. |
+| 2 | `ROLE_FEE_MANAGER` | Reserved for fee operations. No function is assigned to it. |
+| 3 | `ROLE_SLASHING_ARBITRATOR` | Resolves and dismisses disputes and content reports, slashes stake, and adds denylist entries. |
+| 4 | `ROLE_TREASURY` | Reserved for treasury operations. No function is assigned to it. |
+| 5 | `ROLE_PAUSER` | Pauses and unpauses any contract. |
+| 6 | `ROLE_OPERATOR` | Calls between protocol contracts: changing a file's status, recording attestations, accruing rewards, collecting and distributing fees, and minting and burning NOTA. |
+| 7 | `ROLE_GATE_ADMIN` | Replaces the Conformance Gate, and nothing else. Granted only with an execution delay of at least 7 days. |
 
-## Integration pattern
+> **Specified, not yet implemented.** `ROLE_GATE_ADMIN` is not defined in the contract. Roles 0 through 6 are. See [Replacing the Conformance Gate](#replacing-the-conformance-gate).
 
-A protected function on a downstream contract:
+`ROLE_OPERATOR` is broad. It is meant for contracts, not people: the verification engine needs it to update the registry, but the same role also permits minting NOTA. An account granted `ROLE_OPERATOR` can call every function listed against that role below.
+
+## Function permissions
+
+| Contract | Functions | Role |
+|---|---|---|
+| NOTA Token | `mint(address,uint256)`, `burn(address,uint256)` | `ROLE_OPERATOR` |
+| NOTA Token | `pause`, `unpause` | `ROLE_PAUSER` |
+| veNOTA | `pause`, `unpause` | `ROLE_PAUSER` |
+| ValidatorStaking | `slash` | `ROLE_SLASHING_ARBITRATOR` |
+| ValidatorStaking | `accrueRewards`, `recordVerification` | `ROLE_OPERATOR` |
+| ValidatorStaking | `pause`, `unpause` | `ROLE_PAUSER` |
+| NotaRegistry | `setStatus`, `setVerified` | `ROLE_OPERATOR` |
+| NotaRegistry | `setConformanceGate` | `ROLE_GATE_ADMIN`, with a 7-day execution delay |
+| NotaRegistry | `setMintFee`, `setAliasFee`, `setFeeCollector`, `setMaxMetadataBytes` | `ROLE_PROTOCOL_ADMIN` |
+| NotaRegistry | `addResourceType`, `removeResourceType` | `ROLE_PROTOCOL_ADMIN` |
+| NotaRegistry | `setDenied`, `setIssuerDenied` (add and remove) | `ROLE_PROTOCOL_ADMIN` |
+| NotaRegistry | `denyResource`, `denyIssuer` (add only) | `ROLE_SLASHING_ARBITRATOR` |
+| NotaRegistry | `pause`, `unpause` | `ROLE_PAUSER` |
+| VerificationEngine | `setFeeManager`, `setRequestTimeout` | `ROLE_PROTOCOL_ADMIN` |
+| VerificationEngine | `pause`, `unpause` | `ROLE_PAUSER` |
+| SlashingManager | `resolveDispute`, `dismissDispute` | `ROLE_SLASHING_ARBITRATOR` |
+| SlashingManager | `resolveReport`, `dismissReport` | `ROLE_SLASHING_ARBITRATOR` |
+| SlashingManager | `setBurnAddress` | `ROLE_PROTOCOL_ADMIN` |
+| SlashingManager | `pause`, `unpause` | `ROLE_PAUSER` |
+| FeeManager | `collectFee`, `distributeFees` | `ROLE_OPERATOR` |
+| FeeManager | `setBurnRate`, `setTreasuryRate`, `setTreasury`, `setBurnAddress` | `ROLE_PROTOCOL_ADMIN` |
+| FeeManager | `pause`, `unpause` | `ROLE_PAUSER` |
+
+The denylist has two pairs of functions because the access manager assigns one role per function: the arbitrator can add an entry as the outcome of an upheld content report, and only the protocol admin can remove one.
+
+> **Specified, not yet implemented.** The table is the specified mapping. The current code differs in four places. `setConformanceGate` is assigned to `ROLE_PROTOCOL_ADMIN`. `setRequestTimeout`, `resolveReport`, and `dismissReport` do not exist yet, so they have no mapping. And `collectFee` and `distributeFees` on the fee manager are mapped to `ROLE_OPERATOR` but do not carry the `restricted` modifier, so the mapping is not enforced.
+
+## Configuring permissions
 
 ```solidity
-contract NotareumFeeManager is AccessManagedUpgradeable, UUPSUpgradeable {
-    function setFeeTable(FeeTable calldata table) external restricted {
-        _feeTable = table;
-        emit FeeTableUpdated(table);
-    }
-
-    function _authorizeUpgrade(address newImpl) internal override restricted {}
-}
+function configureAllPermissions(
+    address notaToken,
+    address veNota,
+    address validatorStaking,
+    address notaRegistry,
+    address verificationEngine,
+    address slashingManager,
+    address feeManager
+) external onlyAuthorized;
 ```
 
-`restricted` resolves the required role for the current call via `AccessManager` and checks that `msg.sender` has it. No local role state is kept.
+`configureAllPermissions` writes the whole mapping in one transaction and emits `PermissionsConfigured`. The deployment script calls it as its last step. There is also one function per contract, for reconfiguring a single target after a redeployment:
 
-## Governance cycle
-
-```mermaid
-sequenceDiagram
-    participant veHolder as veNOTA holder
-    participant Gov as Governor
-    participant AM as AccessManager
-    participant Target as Target contract
-
-    veHolder->>Gov: propose(schedule(target, data, delay))
-    veHolder->>Gov: vote
-    Gov->>AM: schedule(target, data, eta)
-    Note over AM: wait delay
-    Gov->>AM: execute(target, data, eta)
-    AM->>Target: (authorized call)
-    Target-->>AM: ok
+```solidity
+function configureNOTATokenPermissions(address target) external onlyAuthorized;
+function configureVeNOTAPermissions(address target) external onlyAuthorized;
+function configureValidatorStakingPermissions(address target) external onlyAuthorized;
+function configureNotaRegistryPermissions(address target) external onlyAuthorized;
+function configureVerificationEnginePermissions(address target) external onlyAuthorized;
+function configureSlashingManagerPermissions(address target) external onlyAuthorized;
+function configureFeeManagerPermissions(address target) external onlyAuthorized;
 ```
 
-The `Governor` contract is the only address granted all timelocked admin roles in production. Off-chain multisigs can hold subsets during bootstrap.
+All of them require `ROLE_ADMIN`. Until a function has been mapped, OpenZeppelin's default applies and it answers to `ROLE_ADMIN`. That is why the deployment script can install the first Conformance Gate as the deployer before it configures permissions.
 
-## Emergency pause
+## Granting roles
 
-A narrow subset of functions is pausable with delay 0 to respond to active incidents:
+Mapping functions to roles gives no one a role. The deployment script grants none: the deployer stays admin and nothing else holds a role. Two grants are needed before the protocol works at all.
 
-- `NotaRegistry.pause()`
-- `VerificationEngine.pause()`
-- `ValidatorStaking.pause()`
+| Grant | Why |
+|---|---|
+| `ROLE_OPERATOR` to the VerificationEngine | So it can call `setStatus` and `setVerified` on the registry and `recordVerification` on the staking contract. Without it `requestVerification` reverts. |
+| `ROLE_SLASHING_ARBITRATOR` to the SlashingManager | So a guilty verdict can call `slash` on the staking contract. |
 
-Pause is an emergency-brake, not a governance action: it freezes mutations but does not drain or move any funds. Unpausing takes 24 hours via standard delay, which constrains the ability to abuse emergency access.
+On a local node, from the Hardhat console:
+
+```js
+// npx hardhat console --network localhost
+const am = await ethers.getContractAt("NotareumAccessManager", "<access manager address>");
+await am.grantRole(6, "<verification engine address>", 0); // ROLE_OPERATOR
+await am.grantRole(3, "<slashing manager address>", 0);    // ROLE_SLASHING_ARBITRATOR
+```
+
+The third argument of `grantRole` is the execution delay for that member, in seconds. Contracts that call each other inside one transaction need a delay of zero.
+
+The people who resolve disputes also need `ROLE_SLASHING_ARBITRATOR`, someone needs `ROLE_PAUSER`, and configuration needs `ROLE_PROTOCOL_ADMIN`. The specification says the arbitrator and pauser roles should be held by multisigs with at least a 3-of-5 threshold. Once content reports are implemented, the slashing manager will also need `ROLE_OPERATOR` to move a file to and from `DISPUTED`.
+
+## Delays
+
+An `AccessManager` role grant can carry an execution delay. A member with a delay cannot call a restricted function directly. They schedule the call, it is public for the length of the delay, and they execute it afterwards. Anyone watching the chain sees a change coming before it takes effect.
+
+The specification asks for delays in two places:
+
+- Changes made by `ROLE_PROTOCOL_ADMIN` should sit behind a timelock of at least 48 hours.
+- Gate replacement must wait at least 7 days.
+
+Pausing is deliberately immediate. `ROLE_PAUSER` acts at once.
+
+The contract and the deployment script configure no delays. Setting them is part of preparing a real deployment.
+
+### Replacing the Conformance Gate
+
+Replacing the gate changes what content can exist as a `.nota` file, so `setConformanceGate` must take effect only after a delay of at least 7 days (`GATE_REPLACEMENT_DELAY`).
+
+A delay belongs to a role grant, not to a function. Putting a week's delay on `ROLE_PROTOCOL_ADMIN` would hold every fee and parameter change for a week. The function therefore gets a role of its own:
+
+- `setConformanceGate` is the only function assigned to `ROLE_GATE_ADMIN`.
+- Every grant of `ROLE_GATE_ADMIN` carries an execution delay of at least 7 days.
+- The role's grant delay is also at least 7 days, so a newly added member cannot act sooner than an existing one.
+- The new gate's source is published and verified before the replacement is scheduled.
+
+`ROLE_ADMIN` can reassign any function to another role, so this guarantee is only as strong as the delay on `ROLE_ADMIN`. Before mainnet, `ROLE_ADMIN` must itself be held behind an execution delay of at least 7 days. If a gate defect is being exploited, the registry is paused while the corrected gate waits out its delay.
+
+> **Specified, not yet implemented.** There is no `ROLE_GATE_ADMIN` in the contract, `setConformanceGate` answers to `ROLE_PROTOCOL_ADMIN`, and no delay is configured.
+
+## Progressive decentralization
+
+Who holds the roles is meant to change over time:
+
+1. **Year 1.** A Foundation multisig holds `ROLE_ADMIN` and `ROLE_PROTOCOL_ADMIN`. veNOTA voting is used for signaling.
+2. **Year 2.** `ROLE_PROTOCOL_ADMIN` actions require a passing veNOTA vote and multisig execution.
+3. **Year 3 and later.** Community-elected councils hold the administrative roles, and a governor contract holds `ROLE_PROTOCOL_ADMIN`.
+
+The contracts repository contains no governor contract yet.
 
 ## Reading role state
 
+These are OpenZeppelin `AccessManager` functions:
+
 ```solidity
-// OZ interface
 function hasRole(uint64 roleId, address account)
     external view returns (bool isMember, uint32 executionDelay);
+
+function getTargetFunctionRole(address target, bytes4 selector)
+    external view returns (uint64 roleId);
+
+function canCall(address caller, address target, bytes4 selector)
+    external view returns (bool immediate, uint32 delay);
 ```
 
-`executionDelay > 0` indicates the account needs to schedule the call in advance rather than executing inline.
+`hasRole` with a non-zero `executionDelay` means the account must schedule the call in advance.
 
-## SDK helpers
+## Events and errors
 
-```typescript
-import { Notareum, Role } from "@notareum/sdk";
-
-const ntm = Notareum({ provider, contracts });
-
-// Is governance executor a PROTOCOL_ADMIN?
-const { isMember, executionDelay } = await ntm.access.hasRole(
-  Role.PROTOCOL_ADMIN,
-  governanceExecutor
-);
-
-// Which role is required for this selector?
-const role = await ntm.access.getTargetFunctionRole(
-  ntm.fee.address,
-  ntm.fee.interface.getSighash("setFeeTable")
-);
-
-// Schedule a governance call
-await ntm.access.schedule(
-  ntm.fee.address,
-  ntm.fee.interface.encodeFunctionData("setFeeTable", [newTable]),
-  etaTimestamp
-);
-```
-
-## Events
-
-Standard OZ events:
+The manager emits OpenZeppelin's `AccessManager` events, including `RoleGranted`, `RoleRevoked`, `TargetFunctionRoleUpdated`, `OperationScheduled`, `OperationExecuted`, and `OperationCanceled`, and one of its own:
 
 ```solidity
-event RoleGranted(uint64 indexed roleId, address indexed account, uint32 delay, uint48 since, bool newMember);
-event RoleRevoked(uint64 indexed roleId, address indexed account);
-event TargetFunctionRoleUpdated(address indexed target, bytes4 indexed selector, uint64 indexed roleId);
-event TargetAdminDelayUpdated(address indexed target, uint32 delay, uint48 since);
-event OperationScheduled(bytes32 indexed operationId, uint32 nonce, uint48 schedule, address caller, address target, bytes data);
-event OperationExecuted(bytes32 indexed operationId, uint32 nonce);
-event OperationCanceled(bytes32 indexed operationId, uint32 nonce);
+event PermissionsConfigured(
+    address notaToken,
+    address veNota,
+    address validatorStaking,
+    address notaRegistry,
+    address verificationEngine,
+    address slashingManager,
+    address feeManager
+);
 ```
 
-Indexers subscribe to these events to maintain live dashboards of who can do what, pending operations, and delay changes.
+A restricted function called without the required role reverts on the target contract with `AccessManagedUnauthorized(address caller)`. A call to the manager itself without the required role reverts with `AccessManagerUnauthorizedAccount(address msgsender, uint64 roleId)`.
 
-## Security posture
+## SDK usage
 
-1. **Single manager, many targets.** Compromise of `AccessManager` compromises the stack. Its upgrade path is gated by itself with a 14-day delay: a malicious upgrade must survive 14 days of observation and governance intervention.
-2. **No address-based back doors.** No contract holds an owner field bypassing the manager. Every privileged path flows through `restricted` + `AccessManager`.
-3. **Timelocks are non-negotiable.** Delays are part of the role definition; granting a role does not grant instant execution.
-4. **Public scheduling.** Every scheduled operation is visible on-chain via `OperationScheduled` events before execution.
+The TypeScript SDK has no access client. It exports `NotareumAccessManagerABI`, which works with any ethers `Contract`.
 
-## Invariants
+```typescript
+import { Contract, id, type InterfaceAbi } from "ethers";
+import { NotareumAccessManagerABI } from "@notareum/sdk";
 
-1. Every `restricted` function maps to exactly one role in `AccessManager`.
-2. Execution of a scheduled operation requires `block.timestamp >= schedule`.
-3. Proxy upgrades cannot be executed without the `UPGRADER` role, and the role is held only by timelocked governance.
-4. The manager itself can be upgraded only through the same role and delay it enforces for others.
+const access = new Contract(
+  contracts.accessManager,
+  NotareumAccessManagerABI as InterfaceAbi,
+  provider,
+);
+
+const ROLE_OPERATOR = 6n;
+
+// Does the verification engine hold ROLE_OPERATOR?
+const [isMember, executionDelay] = await access.hasRole(
+  ROLE_OPERATOR,
+  contracts.verificationEngine,
+);
+
+// Which role does setMintFee require on the registry?
+const selector = id("setMintFee(uint256)").slice(0, 10);
+const role: bigint = await access.getTargetFunctionRole(contracts.notaRegistry, selector);
+```
 
 ## Related pages
 
 - [Smart Contracts Overview](overview.md)
-- [FeeManager](fee-manager.md)
+- [NotaRegistry](nota-registry.md)
+- [ConformanceGate](conformance-gate.md)
 - [SlashingManager](slashing-manager.md)
-- [Governance protocol doc](../protocol/governance.md)
+- [Governance](../protocol/governance.md)
+- [Security](../protocol/security.md)

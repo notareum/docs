@@ -1,50 +1,54 @@
 # NOTA Token
 
-The `NOTA` token (Solidity name `NotareumNOTAToken`) is the ERC-20 utility and governance asset of the Notareum protocol. It pays registration and verification fees, collateralizes validator stakes, and, when locked as veNOTA, confers governance and reward-boost rights. The contract is a standard OpenZeppelin ERC-20 implementation with the IERC-2612 permit extension and governance-gated mint and burn controls.
+`NotareumNOTAToken` is NOTA, the ERC-20 utility and governance token of the protocol. It pays mint, alias, and social verification fees, it is what validators stake and reporters post as bonds, and it is what holders lock for veNOTA voting power. The contract is OpenZeppelin's ERC-20 with the permit, votes, burnable, and pausable extensions, and with mint and burn functions that answer to the access manager.
+
+The token is carried over unchanged from v1.0 in protocol v1.1 (draft).
 
 ## Key properties
 
-- Name: `Notareum`
-- Symbol: `NOTA`
-- Decimals: `18`
-- Total supply cap: `1,000,000,000 NOTA` (enforced at contract level)
-- Post-genesis mint: governance-only, delay-gated
-- Burn: permissionless (`burn`) and governance (`burnFrom`)
-- Permit: EIP-2612 gasless approvals
-- Votes extension: off (voting is via veNOTA, not raw NOTA)
-
-## Inheritance
+| Property | Value |
+|---|---|
+| Name | Notareum |
+| Symbol | NOTA |
+| Decimals | 18 |
+| Initial supply | 1,000,000,000 NOTA (`INITIAL_SUPPLY`, `1e27` wei) |
+| Extensions | `ERC20Burnable`, `ERC20Pausable`, `ERC20Permit`, `ERC20Votes` |
+| Access control | `AccessManaged`, through `NotareumAccessManager` |
 
 ```solidity
 contract NotareumNOTAToken is
-    ERC20Upgradeable,
-    ERC20PermitUpgradeable,
-    ERC20BurnableUpgradeable,
-    AccessManagedUpgradeable,
-    UUPSUpgradeable
-{ }
+    ERC20, ERC20Burnable, ERC20Pausable, ERC20Permit, ERC20Votes, AccessManaged
+{
+    uint256 public constant INITIAL_SUPPLY = 1_000_000_000 * 10 ** 18;
+
+    constructor(address initialAuthority);
+}
 ```
 
-`AccessManagedUpgradeable` ties mint/upgrade authority to the central [AccessManager](access-manager.md); no local roles are defined.
+The constructor mints the whole initial supply to the deployer. The contract is not upgradeable.
 
-## Initialization
+`INITIAL_SUPPLY` is the amount minted at deployment. It is not a cap: the contract does not limit total supply, and the restricted `mint` function can create more.
 
-```solidity
-function initialize(
-    address admin,           // AccessManager
-    address genesisRecipient // receives the initial supply
-) external initializer;
-```
+## Where NOTA is spent
 
-Initialization mints the genesis supply (1B NOTA) to `genesisRecipient`, typically a timelocked multisig that fans out to the allocations (validators, ecosystem, team, treasury). No further mints are possible until governance explicitly schedules one.
+| Use | Contract that pulls the tokens | Amount |
+|---|---|---|
+| Mint fee | NotaRegistry | `mintFee`, 0 at deployment, at most 10 NOTA |
+| Alias fee | NotaRegistry | `aliasFee`, when a mint binds a new alias |
+| Social verification fee | VerificationEngine | 100, 500, or 2,000 NOTA by level |
+| Validator stake | ValidatorStaking | At least 10,000 NOTA |
+| Dispute bond | SlashingManager | 1,000, 5,000, or 25,000 NOTA by level |
+| Governance lock | veNOTA | Any amount, for 91 to 1,461 days |
 
-## Public interface
+Each of these contracts takes the tokens with `transferFrom`, so the payer approves that contract first, or signs a permit.
 
-### ERC-20 surface
+## Standard interface
 
-Standard: `transfer`, `transferFrom`, `approve`, `allowance`, `balanceOf`, `totalSupply`.
+### ERC-20
 
-### ERC-2612 permit
+`transfer`, `transferFrom`, `approve`, `allowance`, `balanceOf`, `totalSupply`, `name`, `symbol`, `decimals`.
+
+### Permit (EIP-2612)
 
 ```solidity
 function permit(
@@ -57,123 +61,96 @@ function permit(
     bytes32 s
 ) external;
 
-function DOMAIN_SEPARATOR() external view returns (bytes32);
 function nonces(address owner) external view returns (uint256);
+function DOMAIN_SEPARATOR() external view returns (bytes32);
 ```
 
-This enables gasless approval flows: a user signs a typed permit off-chain; the relayer submits `permit` and the subsequent action (stake, pay fee) in a single transaction. The SDK wraps this in a `permitAndCall` helper.
+A holder signs an approval off-chain and anyone submits it. The permit's EIP-712 domain name is `Notareum`. This is the token's own domain and is unrelated to the registry domain that `notaId` is computed under.
+
+### Votes
+
+`ERC20Votes` adds delegation and checkpointed balances: `delegate`, `delegateBySig`, `delegates`, `getVotes`, `getPastVotes`, and `getPastTotalSupply`. A holder's balance counts as votes only after they delegate, to themselves or to another account.
+
+Protocol governance weight is specified in terms of veNOTA lock positions, not raw NOTA balances. See [veNOTA](venota.md) and [Governance](../protocol/governance.md).
 
 ### Burn
 
 ```solidity
-function burn(uint256 amount) public;
-function burnFrom(address account, uint256 amount) public;
+function burn(uint256 value) public;
+function burnFrom(address account, uint256 value) public;
 ```
 
-Any holder can burn their own tokens. `burnFrom` requires allowance. The contract also exposes a protocol-burn path:
+Any holder can burn their own tokens. `burnFrom` spends the caller's allowance from `account`.
 
-```solidity
-function protocolBurn(address from, uint256 amount) external restricted;
-```
-
-restricted to the `FEE_MANAGER` role (held by `FeeManager`) to implement fee burns without needing holder consent (used for fees the contract collected in its own balance).
-
-### Mint (post-launch)
+## Restricted functions
 
 ```solidity
 function mint(address to, uint256 amount) external restricted;
+function burn(address from, uint256 amount) external restricted;
+function pause() external restricted;
+function unpause() external restricted;
 ```
 
-Gated to the `MINTER` role, which is held by the treasury timelock and only grantable by a successful governance proposal. The total supply cap is enforced inside `mint`:
+| Function | Role | Effect |
+|---|---|---|
+| `mint(address,uint256)` | `ROLE_OPERATOR` | Mints `amount` to `to`. Reverts with `ZeroAddress` for the zero address. Emits `Minted`. |
+| `burn(address,uint256)` | `ROLE_OPERATOR` | Burns `amount` from `from` without an allowance. Reverts with `InsufficientBalance` if the account holds less. Emits `Burned`. |
+| `pause`, `unpause` | `ROLE_PAUSER` | While paused, every transfer, mint, and burn reverts. |
 
-```solidity
-require(totalSupply() + amount <= MAX_SUPPLY, "NOTA: cap");
-```
+The restricted `burn(address,uint256)` is an overload of the holder's `burn(uint256)`. Libraries that resolve functions by name need the full signature to tell them apart.
 
-Any mint above the cap reverts.
+The deployment script grants `ROLE_OPERATOR` to no one. Whoever is later given that role can mint and burn NOTA, so who holds it is a governance decision. See [AccessManager](access-manager.md).
 
-## Access control summary
+## Burning by the protocol
 
-| Role | Holder (post-launch) | Delay |
-|---|---|---:|
-| `MINTER` | Governance executor | 14 days |
-| `FEE_MANAGER` | FeeManager contract | immutable at init |
-| `UPGRADER` | Governance executor | 14 days |
-
-The `FEE_MANAGER` wiring is set once during initialization and cannot be changed without upgrading the implementation. This constrains the contract's trust surface: the only entity that can burn from arbitrary addresses is the `FeeManager` contract itself.
-
-## Allocation (illustrative)
-
-The initial 1B NOTA supply distributes across buckets. Exact amounts are governance-ratified at genesis; the following reflects the default distribution described in the whitepaper:
-
-| Bucket | Share | Notes |
-|---|---:|---|
-| Validator rewards | 30% | Vested over 5 years, emitted via staking |
-| Ecosystem / grants | 25% | Governance-controlled treasury |
-| Core contributors | 18% | 4-year vesting, 1-year cliff |
-| Public distribution | 15% | Includes initial liquidity + airdrop |
-| Strategic backers | 8% | 3-year vesting, 6-month cliff |
-| Foundation reserve | 4% | Long-term operations |
-
-All vesting schedules live in separate `NotareumVestingVault` instances parameterized at deployment. The token contract itself holds no custody logic.
+The fee manager and the slashing manager remove tokens from circulation by transferring them to a configured `burnAddress`. The deployment script sets it to the conventional dead address, `0x000000000000000000000000000000000000dEaD`, which no one holds a key for. Tokens sent there stay in `totalSupply` but can never move again.
 
 ## Events
 
-Standard ERC-20 `Transfer` and `Approval` plus:
+Standard ERC-20 `Transfer` and `Approval`, the `ERC20Votes` events `DelegateChanged` and `DelegateVotesChanged`, and:
 
 ```solidity
 event Minted(address indexed to, uint256 amount);
 event Burned(address indexed from, uint256 amount);
+event ContractPaused(address indexed by);
+event ContractUnpaused(address indexed by);
 ```
 
-Emitted in addition to the standard transfer event for explicit mint/burn accounting.
+`Minted` and `Burned` are emitted only by the restricted functions, in addition to the standard `Transfer`.
+
+## Errors
+
+| Error | Raised when |
+|---|---|
+| `ZeroAddress()` | The restricted `mint` was given the zero address. |
+| `InsufficientBalance(uint256 requested, uint256 available)` | The restricted `burn` asked for more than the account holds. |
+| `ERC20InsufficientBalance(address sender, uint256 balance, uint256 needed)` | A transfer or holder burn exceeds the balance. |
+| `ERC20InsufficientAllowance(address spender, uint256 allowance, uint256 needed)` | A `transferFrom` exceeds the allowance. This is the error a mint, stake, or verification request surfaces when the payer has not approved the contract. |
+| `EnforcedPause()` | A transfer, mint, or burn while the token is paused. |
+| `AccessManagedUnauthorized(address caller)` | A restricted function called without the required role. |
 
 ## SDK usage
 
+The TypeScript SDK has no token client. It exports the token's ABI, which works with any ethers `Contract`.
+
 ```typescript
-import { Notareum } from "@notareum/sdk";
+import { Contract, type InterfaceAbi } from "ethers";
+import { NotareumNOTATokenABI } from "@notareum/sdk";
 
-const ntm = Notareum({ provider, signer, contracts });
+const token = new Contract(contracts.notaToken, NotareumNOTATokenABI as InterfaceAbi, signer);
 
-const bal = await ntm.nota.balanceOf(addr);
-const ts  = await ntm.nota.totalSupply();
+const balance: bigint = await token.balanceOf(await signer.getAddress());
+const supply: bigint = await token.totalSupply();
 
-// EIP-2612 permit
-const sig = await ntm.nota.signPermit({
-  spender: ntm.staking.address,
-  value: parseNota("50000"),
-  deadline: Math.floor(Date.now() / 1000) + 3600,
-});
-await ntm.staking.stakeWithPermit(parseNota("50000"), sig);
-
-// Transfer
-await ntm.nota.transfer(recipient, parseNota("100"));
-
-// Burn
-await ntm.nota.burn(parseNota("50"));
+// Approve the registry for the fees of a mint that binds an alias.
+const fees = await ntm.registry.quoteMintFees(draft); // { mintFee, aliasFee, total }
+await (await token.approve(contracts.notaRegistry, fees.total)).wait();
 ```
-
-## Governance interaction
-
-Mint and upgrade operations require a complete governance cycle:
-
-1. Proposal submitted via veNOTA voting.
-2. Proposal succeeds and enters the execution queue.
-3. `AccessManager` timelock runs for 14 days.
-4. Execution transaction lands on-chain.
-
-This cadence prevents abrupt supply expansion or unilateral upgrades. Mint proposals typically bundle the vesting schedule and recipient rationale.
-
-## Invariants
-
-1. `totalSupply() <= MAX_SUPPLY` at all times.
-2. Only addresses granted the `MINTER` role can call `mint`; the role itself is only reachable through a 14-day timelock.
-3. `protocolBurn` is callable only by `FeeManager` and only against the contract's own balance or approved balances.
-4. `transferFrom` from a zero-approval state reverts (standard ERC-20 semantics).
 
 ## Related pages
 
 - [veNOTA](venota.md)
 - [FeeManager](fee-manager.md)
 - [AccessManager](access-manager.md)
-- [Token Economics protocol doc](../token/overview.md)
+- [NOTA Token](../token/nota-token.md)
+- [Tokenomics](../token/tokenomics.md)

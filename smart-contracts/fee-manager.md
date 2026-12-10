@@ -1,195 +1,192 @@
 # FeeManager
 
-The `FeeManager` contract (Solidity name `NotareumFeeManager`) centralizes every NOTA-denominated fee the protocol charges, routes collected fees to the treasury, the burn address, and operators, and exposes governance-only setters for the fee parameters. It is the single payment gateway: `NotaRegistry`, `VerificationEngine`, and `SlashingManager` all call through it rather than handling transfers themselves.
+`NotareumFeeManager` takes the protocol fees it is given and splits them three ways: a share is burned, a share goes to the treasury, and the rest is credited to validators, who claim it. It keeps a running total per fee type for accounting.
 
-## Responsibilities
+The fee manager does not set prices. Each fee is set where it is charged:
 
-- Quote fees for each protocol operation.
-- Collect fees (either via ERC-20 `transferFrom` or via the attached ETH paid on the origin call when applicable).
-- Split collected fees between treasury, burn, and optional validator rewards pool.
-- Maintain the fee tables that `RegistryOps`, `VerifyOps`, and `AttestationOps` all query.
-- Refund partial fees on expired verification requests.
+| Fee | Set by | Read with |
+|---|---|---|
+| Mint fee | `mintFee` on the registry | `NotaRegistry.mintFee()` |
+| Alias fee | `aliasFee` on the registry | `NotaRegistry.aliasFee()` |
+| Social verification fee | Constants on the verification engine | `FEE_BASIC`, `FEE_ENHANCED`, `FEE_INSTITUTIONAL` |
+| Dispute bond | Constants on the slashing manager | `BOND_BASIC`, `BOND_ENHANCED`, `BOND_INSTITUTIONAL` |
 
-## Fee categories
+This page describes the contract as specified in protocol v1.1 (draft). The protocol-level explanation is in [Fee Model](../protocol/fee-model.md).
 
-| Operation | Payer | Default fee (NOTA) | Notes |
-|---|---|---:|---|
-| Register resource | Owner | 10 | Per registration |
-| Update resource | Owner | 2 | Per update |
-| Revoke resource | Owner | 0 | Free |
-| Verify, Basic | Requester | 100 | 3-validator quorum |
-| Verify, Enhanced | Requester | 500 | 7-validator quorum |
-| Verify, Institutional | Requester | 2,500 | 15-validator quorum |
-| Attest (paid by request fee) | Protocol | 0 | Validators are paid out |
-| Dispute bond, Basic | Disputant | 200 | Returned on win |
-| Dispute bond, Enhanced | Disputant | 1,000 | Returned on win |
-| Dispute bond, Institutional | Disputant | 5,000 | Returned on win |
-
-Defaults are governance-set on deployment. All numbers above are the proposed launch values in the spec; the contract reads them from storage set at initialization.
-
-## Splits
-
-Every collected fee routes through three buckets:
-
-```
-collected = treasuryBps + burnBps + validatorPoolBps (bps, sum = 10000)
-```
-
-Default split:
-
-| Destination | bps |
-|---|---:|
-| Treasury | 4000 (40%) |
-| Burn | 2000 (20%) |
-| Validator reward pool | 4000 (40%) |
-
-The validator pool feeds the attestation reward distribution inside `ValidatorStaking`. The burn share goes to `address(0xdead)` and is permanently removed from circulation. Bps are adjustable via governance.
-
-## Data structures
+## Fee types
 
 ```solidity
-struct FeeTable {
-    uint128 registerFee;
-    uint128 updateFee;
-    uint128 verifyFeeBasic;
-    uint128 verifyFeeEnhanced;
-    uint128 verifyFeeInstitutional;
-    uint128 disputeBondBasic;
-    uint128 disputeBondEnhanced;
-    uint128 disputeBondInstitutional;
-}
-
-struct Split {
-    uint16 treasuryBps;
-    uint16 burnBps;
-    uint16 validatorPoolBps;
-}
+enum FeeType { VERIFICATION, ALIAS_REGISTRATION, DISPUTE_BOND, MINT }
 ```
 
-## Functions
+| Fee type | Value | Description | Amount |
+|---|---|---|---|
+| `VERIFICATION` | 0 | Paid to request social verification of a file | 100, 500, or 2,000 NOTA by level |
+| `ALIAS_REGISTRATION` | 1 | Paid when a mint binds a new alias | `aliasFee`, governance-configurable |
+| `DISPUTE_BOND` | 2 | Posted by reporters; returned or burned by verdict | 1,000, 5,000, or 25,000 NOTA by level; 1,000 for a content report |
+| `MINT` | 3 | Paid by the submitter of a `mint` transaction | `mintFee`, initially 0, at most 10 NOTA |
 
-### `quote`
+`MINT` is new in v1.1.
+
+> **Specified, not yet implemented.** The contract's `FeeType` enum has only `VERIFICATION`, `ALIAS_REGISTRATION`, and `DISPUTE_BOND`. There is no `MINT` member yet.
+
+## How fees arrive
+
+```mermaid
+flowchart TD
+    M[Mint: mintFee and aliasFee] --> R[NotaRegistry]
+    R -->|to feeCollector| F[FeeManager]
+    Q[Social verification fee] --> E[VerificationEngine]
+    E -->|approved, whole fee| A[Approving validators]
+    E -->|not verified, half refunded| Rq[Requester]
+    E -->|not verified, other half| F
+    F --> D[distributeFees]
+    D --> B[Burn: 10% by default]
+    D --> T[Treasury: 20% by default]
+    D --> V[Validators: the remainder]
+```
+
+- **Mint and alias fees.** The registry collects them from the submitter of the mint and sends them to its `feeCollector`, which should be the fee manager.
+- **Verification fees.** An approved request's fee goes straight from the engine to the approving validators and never reaches the fee manager. When a request is not verified, half is refunded and half is sent to the fee manager.
+- **Dispute bonds.** The slashing manager holds a bond while a dispute is open and returns or burns it itself. Bonds do not pass through the fee manager.
+
+### `collectFee`
 
 ```solidity
-function quote(OpKind op) external view returns (uint256 fee);
+function collectFee(address payer, uint256 amount, FeeType feeType) external whenNotPaused;
 ```
 
-Returns the NOTA fee for the operation. The `OpKind` enum lists every chargeable action: `Register`, `Update`, `VerifyBasic`, `VerifyEnhanced`, `VerifyInstitutional`, `DisputeBondBasic`, `DisputeBondEnhanced`, `DisputeBondInstitutional`.
+Pulls `amount` NOTA from `payer`, who must have approved the fee manager, adds it to `pendingFees`, adds it to the running total for `feeType`, and emits `FeeCollected`. Reverts with `ZeroAmount` for an amount of zero.
 
-### `collect`
+> **Specified, not yet implemented.** The registry and the verification engine send NOTA to the fee manager with a plain token transfer. They do not call `collectFee`, so those amounts are not added to `pendingFees` or to the per-type totals, and `distributeFees` does not split them. The deployment script also makes the deployer, not the fee manager, the registry's fee collector.
+
+## Distribution
 
 ```solidity
-function collect(OpKind op, address payer) external returns (uint256 fee);
+function distributeFees(address[] calldata validators) external whenNotPaused;
+function claimReward() external whenNotPaused;
+function pendingReward(address validator) external view returns (uint256 reward);
 ```
 
-Pulls the fee from `payer` (requires ERC-20 allowance on NOTA) and applies the split. Callable only by the pre-wired protocol contracts (`NotaRegistry`, `VerificationEngine`, `SlashingManager`). Emits `FeeCollected(op, payer, fee, treasuryShare, burnShare, validatorShare)`.
+`distributeFees` splits everything in `pendingFees`:
 
-### `refund`
+```
+burnAmount      = (total * burnRate) / 10000
+treasuryAmount  = (total * treasuryRate) / 10000
+validatorAmount = total - burnAmount - treasuryAmount
+```
+
+- `burnAmount` is transferred to `burnAddress`.
+- `treasuryAmount` is transferred to `treasury`.
+- `validatorAmount` is divided equally among the addresses in `validators` and credited to each one's reward balance.
+
+With the defaults, 10% is burned, 20% goes to the treasury, and 70% goes to validators. It reverts with `NothingToDistribute` when `pendingFees` is zero, and emits `FeesDistributed(burned, toTreasury, toValidators)`.
+
+The list of validators is supplied by the caller. The contract does not track the validator set, so the caller is trusted to pass the right one, and it should not be empty. The specification notes this as a limitation and expects a later version to track validators on-chain.
+
+A validator withdraws their balance with `claimReward`, which reverts with `NothingToClaim` when the balance is zero and emits `ValidatorRewardClaimed`. `pendingReward` reads a balance.
+
+## Rates
+
+| Parameter | Default | Maximum |
+|---|---|---|
+| `burnRate` | 1000 bps (10%) | `MAX_BURN_RATE`, 5000 bps (50%) |
+| `treasuryRate` | 2000 bps (20%) | `MAX_TREASURY_RATE`, 5000 bps (50%) |
 
 ```solidity
-function refund(OpKind op, address payee, uint256 partialAmount) external;
+function setBurnRate(uint256 rate) external restricted;
+function setTreasuryRate(uint256 rate) external restricted;
+function setTreasury(address newTreasury) external restricted;
+function setBurnAddress(address newBurnAddress) external restricted;
 ```
 
-Used by `VerificationEngine` when a verification request expires without reaching quorum. Refunds the unused portion of the fee from the validator pool (or directly from the contract balance). Emits `FeeRefunded(op, payee, amount)`.
+`burnRate + treasuryRate` can never exceed 10,000 bps. Both setters enforce it: a rate above its maximum reverts with `RateExceedsMax`, and a combination above 10,000 reverts with `CombinedRateExceedsBps`. Whatever is left after the burn and the treasury goes to validators.
 
-### Governance setters
+The whitepaper suggests raising the burn rate as the network matures: 10% in year 1, 25% in year 2, and 50% from year 3. Governance may follow or depart from that schedule.
 
-```solidity
-function setFeeTable(FeeTable calldata table) external;  // TREASURY_ADMIN
-function setSplit(Split calldata split) external;        // TREASURY_ADMIN
-function setTreasury(address newTreasury) external;      // TREASURY_ADMIN
-function setValidatorPool(address newPool) external;     // TREASURY_ADMIN
-```
+## Public state
 
-All setters are delay-gated through [AccessManager](access-manager.md). The `TREASURY_ADMIN` role is held by a timelocked governance executor; the default delay is 14 days.
-
-### `distribute`
-
-```solidity
-function distribute() external;
-```
-
-Callable by anyone. Flushes any pending per-bucket balances to their destinations. Used as a gas-optimization path when `collect` accumulates fees without transferring on every call. Emits `FeesDistributed(treasury, burned, validatorPool)`.
-
-## Fee accounting
-
-Per-bucket balances accumulate inside the contract and are flushed on `distribute` or on threshold crossings inside `collect`. This amortizes the cost of split transfers across many operations, particularly important for high-frequency attestation flows.
-
-```solidity
-uint256 pendingTreasury;
-uint256 pendingBurn;
-uint256 pendingValidatorPool;
-uint256 flushThreshold; // e.g. 10_000 NOTA
-```
-
-When any pending balance crosses `flushThreshold`, the next `collect` auto-flushes all three. `distribute` forces a flush regardless.
-
-## Validation
-
-`setSplit` reverts if `treasuryBps + burnBps + validatorPoolBps != 10000`. `setFeeTable` reverts if any fee exceeds the governance-set absolute cap (e.g., `500_000 NOTA`) to protect against malicious or mistaken proposals.
-
-## Integration wiring
-
-`FeeManager` knows three callers by address, set at initialization:
-
-| Caller contract | Allowed ops |
+| Name | Meaning |
 |---|---|
-| `NotaRegistry` | Register, Update |
-| `VerificationEngine` | Verify*, DisputeBond*, refund |
-| `SlashingManager` | Slash-fee routing (when applicable) |
+| `nota` | The NOTA token. Immutable. |
+| `burnAddress` | Where the burned share is sent. |
+| `treasury` | Where the treasury share is sent. |
+| `burnRate`, `treasuryRate` | Current rates in basis points. |
+| `pendingFees` | Fees collected and not yet distributed. |
+| `feesCollectedByType(FeeType)` | Running total collected per fee type. |
 
-Any other caller reverts on `collect`/`refund`/`distribute`. The wiring is set once via `initialize` and is immutable after that (changing it requires an upgrade).
+The constructor takes the token, the burn address, the treasury, and the access manager, and reverts with `ZeroAddress` if any of the first three is zero.
+
+## Access control
+
+| Function | Role |
+|---|---|
+| `collectFee`, `distributeFees` | `ROLE_OPERATOR` |
+| `setBurnRate`, `setTreasuryRate`, `setTreasury`, `setBurnAddress` | `ROLE_PROTOCOL_ADMIN` |
+| `pause`, `unpause` | `ROLE_PAUSER` |
+| `claimReward` | Any account |
+
+> **Specified, not yet implemented.** The specification restricts `collectFee` and `distributeFees` to `ROLE_OPERATOR`, and the access manager maps both selectors to that role. In the current source neither function carries the `restricted` modifier, so the mapping has no effect and any account can call them.
+
+While the contract is paused, `collectFee`, `distributeFees`, and `claimReward` revert. The setters do not.
 
 ## Events
 
 ```solidity
-event FeeCollected(
-    OpKind indexed op,
-    address indexed payer,
-    uint256 fee,
-    uint256 treasuryShare,
-    uint256 burnShare,
-    uint256 validatorShare
-);
-event FeeRefunded(OpKind indexed op, address indexed payee, uint256 amount);
-event FeeTableUpdated(FeeTable table);
-event SplitUpdated(Split split);
+event FeeCollected(address indexed payer, uint256 amount, FeeType feeType);
+event FeesDistributed(uint256 burned, uint256 toTreasury, uint256 toValidators);
+event ValidatorRewardClaimed(address indexed validator, uint256 amount);
+event BurnRateUpdated(uint256 newRate);
+event TreasuryRateUpdated(uint256 newRate);
 event TreasuryUpdated(address newTreasury);
-event ValidatorPoolUpdated(address newPool);
-event FeesDistributed(uint256 toTreasury, uint256 burned, uint256 toValidatorPool);
+event BurnAddressUpdated(address newBurnAddress);
+event ContractPaused(address indexed by);
+event ContractUnpaused(address indexed by);
 ```
+
+## Errors
+
+| Error | Raised when |
+|---|---|
+| `ZeroAddress()` | A zero address was passed to the constructor, `setTreasury`, or `setBurnAddress`. |
+| `ZeroAmount()` | `collectFee` with an amount of zero. |
+| `RateExceedsMax(uint256 rate, uint256 max)` | A burn or treasury rate above 5000 bps. |
+| `CombinedRateExceedsBps(uint256 combined)` | The two rates together would exceed 10,000 bps. |
+| `NothingToDistribute()` | `distributeFees` with no pending fees. |
+| `NothingToClaim()` | `claimReward` with a zero balance. |
 
 ## SDK usage
 
+The TypeScript SDK wraps the contract as `ntm.fee`. Prices are read from the contracts that charge them.
+
 ```typescript
-import { Notareum, OpKind } from "@notareum/sdk";
+import { Notareum, FeeType, VerificationLevel } from "@notareum/sdk";
 
 const ntm = Notareum({ provider, signer, contracts });
 
-// Quote before acting
-const fee = await ntm.fee.quote(OpKind.VerifyEnhanced);
-console.log(`Verification fee: ${formatNota(fee)} NOTA`);
+// How the fee manager splits what it collects.
+const config = await ntm.fee.getFeeConfig();
+console.log(config.burnRate, config.treasuryRate, config.pendingFees);
 
-// Fee table read
-const table = await ntm.fee.getFeeTable();
-const split = await ntm.fee.getSplit();
+// Running total for one fee type.
+const collected = await ntm.fee.getFeesCollected(FeeType.VERIFICATION);
 
-// Allowance dance (or use permit via NOTA token)
-await ntm.nota.approve(ntm.fee.address, fee);
+// A validator's share of distributed fees.
+const me = await signer.getAddress();
+if ((await ntm.fee.getPendingReward(me)) > 0n) {
+  await ntm.fee.claimReward();
+}
+
+// Prices live where they are charged.
+const mintFee = await ntm.registry.mintFee();
+const aliasFee = await ntm.registry.aliasFee();
+const basicFee = await ntm.verification.getVerificationFee(VerificationLevel.BASIC);
 ```
-
-Governance-only writes are exposed on the SDK as `ntm.fee.governance.*` to keep the normal read API clean.
-
-## Invariants
-
-1. `treasuryBps + burnBps + validatorPoolBps == 10000`.
-2. Every `collect` increments exactly one of pending buckets (or `distribute` flushes them), never two at once, never creating or destroying NOTA.
-3. Refunds never exceed the original fee collected for the refunded operation.
-4. Only pre-wired caller contracts can invoke `collect` / `refund`.
 
 ## Related pages
 
 - [NotaRegistry](nota-registry.md)
 - [VerificationEngine](verification-engine.md)
 - [SlashingManager](slashing-manager.md)
-- [Fee Model protocol doc](../protocol/fee-model.md)
+- [AccessManager](access-manager.md)
+- [Fee Model](../protocol/fee-model.md)
