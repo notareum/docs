@@ -133,7 +133,7 @@ verified = (approvals * 10000) / (approvals + rejections) >= threshold
 
 - The file returns to `REGISTERED`.
 - 50% of the fee (`REJECTION_REFUND_BPS`) is refunded to the requester.
-- The remaining 50% is transferred to the fee manager.
+- The remaining 50% is paid into the fee manager through its `collectFee`, so it is counted in `pendingFees` and can be distributed. The engine needs `ROLE_OPERATOR` for that call, and a rejection cannot resolve while the fee manager is paused.
 
 **Slot taken meanwhile**
 
@@ -240,6 +240,8 @@ function unpause() external restricted;
 | `pause`, `unpause` | `ROLE_PAUSER` |
 
 `requestVerification` and `submitAttestation` are open to any account and are blocked while the contract is paused.
+
+`feeManager` must be a `NotareumFeeManager` on which the engine holds `ROLE_OPERATOR`. Pointing it at any other address would stop rejected requests from resolving.
 
 The engine itself must hold `ROLE_OPERATOR`. Without it the engine cannot call `setStatus` or `setVerified` on the registry or `recordVerification` on the staking contract, and `requestVerification` reverts. The deployment script does not grant this role. See [AccessManager](access-manager.md).
 
