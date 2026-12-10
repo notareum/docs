@@ -64,6 +64,7 @@
         "pages": [
           "protocol/overview",
           "protocol/nota-file-format",
+          "protocol/minting-and-conformance-gate",
           "protocol/resource-registry",
           "protocol/verification-engine",
           "protocol/validator-network",
@@ -101,6 +102,7 @@
               "sdks/typescript/verification",
               "sdks/typescript/staking",
               "sdks/typescript/governance",
+              "sdks/typescript/migrating-from-1x",
               "sdks/typescript/api-reference"
             ]
           },
@@ -158,6 +160,7 @@
         "pages": [
           "smart-contracts/overview",
           "smart-contracts/nota-registry",
+          "smart-contracts/conformance-gate",
           "smart-contracts/verification-engine",
           "smart-contracts/validator-staking",
           "smart-contracts/nota-token",
