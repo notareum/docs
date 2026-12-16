@@ -7,7 +7,7 @@ This page summarizes the changelogs kept in the repositories themselves, which a
 | Component | Current version | Protocol version it implements |
 |---|---|---|
 | Protocol specification | v1.0 stable, v1.1 draft | |
-| Contracts (`github.com/notareum/contracts`) | Pre-release | v1.1 (draft) |
+| Contracts (`github.com/notareum/contracts`) | Pre-release, on testnets | v1.1 (draft) |
 | TypeScript SDK (`@notareum/sdk`) | 2.1.0 | v1.1 (draft) |
 | Python SDK (`notareum`) | 0.1.0, installed from its git repository | v1.0 |
 | Rust SDK (`notareum`) | 0.1.0, installed from its git repository | v1.0 |
@@ -82,7 +82,12 @@ All v1.0 parameters are unchanged.
 - The reference contracts follow the v1.1 draft. `NotareumNotaRegistry` mints files and keeps one record per file, keyed by `notaId`. `NotareumConformanceGate` is new. `NotareumVerificationEngine` takes requests and attestations by `notaId`.
 - The four rules under "Specified, not yet implemented" above are not enforced.
 - `NotareumFeeManager` now restricts `collectFee` and `distributeFees` to `ROLE_OPERATOR`, as the specification requires. `distributeFees` refuses an empty list and carries what it cannot split to the next distribution, and `NotareumVerificationEngine` pays the unrefunded part of a rejected fee in through `collectFee`. See [FeeManager](../smart-contracts/fee-manager.md).
-- No deployment addresses are published. See [Contract Addresses](contract-addresses.md).
+- Deployed on Ethereum Sepolia, Polygon Amoy, BNB Smart Chain Testnet, and Base Sepolia, with verified sources. There is no mainnet deployment. See [Contract Addresses](contract-addresses.md).
+
+### dApp
+
+- Runs on the four testnets. The network is picked in the app, the contract addresses are built in, and the wallet is asked to switch before it signs or sends.
+- Event logs are read in pages within the limits of public RPC endpoints, and a list says so when part of the history could not be read.
 
 ### Python SDK and Rust SDK
 
