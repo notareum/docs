@@ -113,7 +113,7 @@ The file is safe to send over any channel:
 
 - Attach it to an email or a chat message.
 - Encode the bytes as a binary QR code. A typical file fits in one.
-- Serve it from an HTTPS endpoint with the media type `application/vnd.notareum.nota`.
+- Serve it from an HTTPS endpoint with the media type `application/vnd.notareum.nota`. See [Serving and receiving files](../protocol/nota-file-format.md#serving-and-receiving-files) for the server settings.
 - Share a reference instead of the bytes. Because every file is on the registry, the `notaId` is enough for a recipient to rebuild the file from the chain.
 
 ```mermaid

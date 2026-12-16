@@ -29,6 +29,39 @@ The other change is how a file comes to exist. A file is created by a `mint` tra
 
 The magic number follows PNG's design. The leading `0x89` keeps the file from being mistaken for text, `NOTA` makes the type visible in a hex dump, and the line-ending bytes detect a transfer that converted line endings.
 
+### Serving and receiving files
+
+Most servers do not know the media type yet and send `.nota` files as `application/octet-stream` or with no type at all. Declare it once.
+
+Apache and LiteSpeed, in the server configuration or an `.htaccess` file:
+
+```apache
+AddType application/vnd.notareum.nota .nota
+```
+
+nginx, inside a `server` block:
+
+```nginx
+location ~ \.nota$ {
+    types { }
+    default_type application/vnd.notareum.nota;
+}
+```
+
+In Node.js, set the header from the SDK's constant:
+
+```typescript
+import { NOTA_MIME_TYPE } from "@notareum/sdk";
+
+res.setHeader("Content-Type", NOTA_MIME_TYPE);
+res.setHeader("X-Content-Type-Options", "nosniff");
+res.end(bytes);
+```
+
+When you receive a file, treat its media type and extension as hints. Identify it by the magic number and parse it strictly, and do not refuse a file only because it arrived as `application/octet-stream`.
+
+Definitions for Linux, macOS, iOS, Windows, and the `file` command are in the [protocol repository](https://github.com/notareum/protocol/tree/main/v1.1/media-type). The type is in the vendor tree. Its registration was submitted to IANA on 2026-12-15 and is awaiting review.
+
 Conventions used throughout the format:
 
 * All integers are unsigned and big-endian.
