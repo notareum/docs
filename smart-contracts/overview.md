@@ -4,7 +4,7 @@ The Notareum contracts are the on-chain half of the protocol. They mint `.nota` 
 
 The contracts implement protocol v1.1 (draft). The source is in [github.com/notareum/contracts](https://github.com/notareum/contracts) under the MIT license: Solidity 0.8.27, OpenZeppelin Contracts 5.x, built with Hardhat.
 
-> **Status: pre-release.** The v1.1 specification is a draft, no audit report has been published, the Hardhat configuration defines no public network, and no deployment addresses are published. Everything here can change.
+> **Status: pre-release.** The v1.1 specification is a draft, no audit report has been published, and the contracts are deployed on testnets only. Everything here can change.
 
 ## The contracts
 
@@ -122,7 +122,7 @@ The script leaves two things undone:
 - **It grants no roles.** Until the VerificationEngine holds `ROLE_OPERATOR` it cannot change a file's status, so `requestVerification` reverts. The SlashingManager needs `ROLE_SLASHING_ARBITRATOR` before a guilty verdict can slash a stake. See [AccessManager](access-manager.md).
 - **The deployer is the registry's fee collector and the fee manager's treasury.** Both must be changed before a deployment is used for anything real.
 
-No deployment addresses are published. See [Contract Addresses](../reference/contract-addresses.md).
+On the four testnet deployments both roles have been granted, and the deployer is still the fee collector and the treasury. See [Contract Addresses](../reference/contract-addresses.md).
 
 ## Access control and pausing
 
@@ -220,7 +220,7 @@ npx hardhat node
 npx hardhat run scripts/deploy-all.ts --network localhost
 ```
 
-The script prints every address when it finishes. `hardhat.config.ts` defines only the `hardhat` and `localhost` networks.
+The script prints every address when it finishes. `hardhat.config.ts` also defines `sepolia`, `polygonAmoy`, `bscTestnet`, and `baseSepolia`. The addresses already deployed there are in [Contract Addresses](../reference/contract-addresses.md).
 
 ## Using the contracts from an application
 
