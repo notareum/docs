@@ -30,6 +30,7 @@ v1.1 is a draft and has not been released. It makes two changes to the workflow:
 - **Fee type `MINT`.** See [Fee Model](../protocol/fee-model.md).
 - **Threats T7 to T11** in the security model (parser differential, conforming but malicious content, forged receipt or rogue registry, gate and denylist capture, registry spam) and a privacy section. See [Security](../protocol/security.md).
 - Two sample files and the script that generates and re-reads them.
+- **Media type handling.** Rules for labelling a file with `application/vnd.notareum.nota` and for treating the label as a hint, with definitions of the type for web servers and operating systems. See [Serving and receiving files](../protocol/nota-file-format.md#serving-and-receiving-files).
 
 #### Changed
 
@@ -43,6 +44,7 @@ v1.1 is a draft and has not been released. It makes two changes to the workflow:
 - An `ipfs` identifier is a bare CID. The `ipfs://` prefix is no longer permitted.
 - Content schema: `resource.metadata` moves to the `META` object, `issuer.address` is renamed `issuer.account`, and every member is required.
 - The design principle "Human Readable" becomes "Inspectable". "Registered by Construction" and "Inert and Unambiguous" are added.
+- The specification now says that readers enforce every gate rule that can be checked from the file alone, and not only the Content Safety Rules. The TypeScript SDK already did. See [Rules enforced by readers](../protocol/minting-and-conformance-gate.md#rules-enforced-by-readers).
 
 #### Removed
 
@@ -55,7 +57,7 @@ v1.1 is a draft and has not been released. It makes two changes to the workflow:
 The specification states these rules. The reference contracts do not enforce them yet.
 
 - **Request expiry.** Every social verification request has a deadline of `requestTimeout` (7 days; governance may set 1 to 30 days). After it, `submitAttestation` reverts and anyone may call `expireRequest`, which returns the file to `REGISTERED` and refunds the fee in proportion to the attestations that were not delivered.
-- **Signature size.** A signature is at most 4,096 bytes, under gate rule G2.
+- **Signature size.** A signature is at most 4,096 bytes, under gate rule G2. The TypeScript SDK enforces it from the release after 2.0.0, when reading a file and before minting one.
 - **Gate replacement role.** `setConformanceGate` moves from `ROLE_PROTOCOL_ADMIN` to a dedicated `ROLE_GATE_ADMIN` (role 7), granted with a 7-day execution delay.
 - **Content reports.** `reportNota` and its resolution functions are specified, and `NotareumSlashingManager` does not have them. The protocol changelog lists the first three items under this heading and counts content reports as added; the contracts README lists all four as not implemented.
 
