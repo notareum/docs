@@ -174,6 +174,7 @@ A reader rejects the file if any of the following holds:
 * Object numbers are duplicated or out of order, or an `XREF` entry disagrees with the object it points to.
 * A critical object type is unknown, an object appears in a revision it is not permitted in, or a required object is missing or duplicated.
 * A JSON payload is not canonical JSON, or violates the [Content Safety Rules](minting-and-conformance-gate.md#content-safety-rules).
+* The content, the metadata, or the receipt breaks one of the [rules enforced by readers](minting-and-conformance-gate.md#rules-enforced-by-readers).
 * A `CONT`, `SIGN`, `RCPT`, or `STAT` payload lacks a required member or contains an undefined one.
 * The file exceeds the [size limits](#size-limits).
 
@@ -231,7 +232,7 @@ The example is formatted for reading. The stored payload is the canonical JSON s
 | `issuedAt` | integer | 2^53 - 1 | Unix time in seconds at which the issuer signed. |
 | `expiresAt` | integer | 2^53 - 1 | Unix time in seconds after which the file is no longer valid. `0` for no expiry. |
 
-Limits are in UTF-8 bytes. Every string must also satisfy the character-level [Content Safety Rules](minting-and-conformance-gate.md#content-safety-rules), which the on-chain gate enforces at mint and every reader enforces again when parsing.
+Limits are in UTF-8 bytes. Every string must also satisfy the character-level [Content Safety Rules](minting-and-conformance-gate.md#content-safety-rules), which the on-chain gate enforces at mint and every reader enforces again when parsing. Readers also repeat the gate's other checks on the content: see [Rules enforced by readers](minting-and-conformance-gate.md#rules-enforced-by-readers).
 
 ### Changes from the v1.0 schema
 

@@ -133,7 +133,7 @@ These are draft values, pending governance ratification.
 
 ## Content Safety Rules
 
-These rules apply to every string in the content layer and to the metadata bytes. Readers enforce the same rules when parsing a file, so a file with a fabricated receipt cannot deliver content the gate would have refused.
+These rules apply to every string in the content layer and to the metadata bytes. Readers enforce the same rules when parsing a file, so a file with a fabricated receipt cannot deliver content the gate would have refused. Readers also enforce most of the other gate rules: see [Rules enforced by readers](#rules-enforced-by-readers).
 
 | Rule | Requirement | Code points refused |
 |---|---|---|
@@ -201,6 +201,25 @@ An externally owned account's key is the same on every EVM chain, so its signatu
 
 `CLAIMED` is not a defect. It is the normal state of a contract, an NFT, a transaction, a multisig on another chain, or any non-EVM resource. Establishing control for those is the work of validators during [social verification](verification-engine.md), assisted by the native `controlProof` in [metadata](nota-file-format.md#metadata). Readers display the two values differently.
 
+## Rules enforced by readers
+
+Anyone can write a container by hand, so a reader cannot assume that the content of a file passed the gate. A reader repeats every check that the file alone allows, and rejects the file if one fails. For ruleset 1:
+
+| Rule | What the reader checks |
+|---|---|
+| G1 | As the gate. A reader rejects a file whose type it does not know, because it cannot compute `resourceId`. |
+| G2 | As the gate. For metadata the limit is the format limit of 32,768 bytes, whatever `maxMetadataBytes` is set to. |
+| G3 | T1 through T6, on the bytes of every JSON payload. |
+| G4, G5, G6 | As the gate. |
+| G7 | `metadataHash` matches the `META` payload, or is the zero hash if there is none. The payload is also canonical JSON, which the gate does not check. |
+| G8 | As the gate, with `mintedAt` from the receipt in place of `block.timestamp`. |
+| G9 | For `eip712-secp256k1`, as the gate. An `erc1271` signature cannot be checked offline. |
+| G10 to G13 | Not checked. They depend on the state of the registry at the mint. |
+
+A reader also checks that `controlProof` in the receipt is the value the gate gives for that content, signature scheme, and registry chain. It does not reject a file because a string is not in Unicode NFC, since the gate cannot check normalization.
+
+The TypeScript SDK applies these rules in `ntm.nota.read()`, `open()`, and `verify()`. Version 2.0.0 does not enforce the 4,096-byte limit on `erc1271` signatures; later versions do.
+
 ## Reconstruction
 
 `NotaMinted` carries everything in revision 0. Given a `notaId`, any party can:
@@ -225,6 +244,7 @@ The gate is a separate contract so that rules can evolve without redeploying the
 
 * A new ruleset applies to mints after it takes effect. It never invalidates an existing record.
 * A ruleset may tighten rules. It never relaxes T1 through T6 or G9.
+* Readers apply the rules of the ruleset named in the file's receipt. The specification of a later ruleset states which of its rules readers enforce and how a reader that does not implement it treats its files. It is published, and the SDKs are updated, before its gate is installed.
 * `setConformanceGate(address)` on the registry is restricted to `ROLE_GATE_ADMIN`, a role that exists for this one function and carries an execution delay of at least 7 days. See [Governance](governance.md#replacing-the-conformance-gate).
 
 > **Specified, not yet implemented.** `ROLE_GATE_ADMIN` and its 7-day delay are in the specification. In the reference contracts `setConformanceGate` is still restricted to `ROLE_PROTOCOL_ADMIN`, with no dedicated delay.
