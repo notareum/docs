@@ -332,7 +332,7 @@ Wallets present EIP-712 requests as structured fields, so the issuer sees the ty
 }
 ```
 
-The registry and transaction values above are placeholders. No registry deployment addresses are published for the v1.1 draft.
+The registry and transaction values above are placeholders. The registries of the v1.1 testnet deployments are in [Contract Addresses](../reference/contract-addresses.md).
 
 | Field | Description |
 |---|---|

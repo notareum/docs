@@ -198,7 +198,7 @@ The specification requires, before any mainnet deployment:
 5. An insurance fund capitalized at 5% of the TVL target.
 6. An emergency multisig with at least 3-of-5 signers, geographically distributed.
 
-Protocol v1.1 is a draft. No audit report and no deployment address has been published for it.
+Protocol v1.1 is a draft. No audit report has been published for it, and it is deployed on [testnets](../reference/contract-addresses.md) only.
 
 ## Reporting a vulnerability
 

@@ -2,7 +2,7 @@
 
 The Notareum Protocol is an open standard for a Universal Transfer Interface (UTI): a way to share blockchain resources as portable files that a recipient can check. This page describes protocol v1.1 (draft). It defines the `.nota` file as a binary container with a JSON content layer, a mint transaction through which every file is created and registered on-chain, optional social verification by staked validators, and a token model for validator incentives.
 
-> **Draft.** v1.1 is the specification in progress. The reference contracts and the TypeScript SDK 2.x implement it; the Python and Rust SDKs implement v1.0. New parameter values are proposals pending governance ratification, and no contract addresses are published.
+> **Draft.** v1.1 is the specification in progress. The reference contracts and the TypeScript SDK 2.x implement it; the Python and Rust SDKs implement v1.0. New parameter values are proposals pending governance ratification. The contracts are deployed on testnets only: see [Contract Addresses](../reference/contract-addresses.md).
 
 ## What v1.1 changes
 
