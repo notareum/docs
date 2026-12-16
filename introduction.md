@@ -10,7 +10,7 @@ A `.nota` file is created by **minting** it. The mint transaction passes the con
 
 The validator network is secured by the `$NOTA` token and governed through its vote-escrowed form, `veNOTA`. Notareum is open source. The protocol specification, the smart contracts, the SDKs, and a library of examples are all on GitHub. This documentation covers the protocol, the token design, developer tooling, operator guides, and integration patterns.
 
-> **Protocol version.** These pages describe protocol v1.1, which is a draft. The contracts and the TypeScript SDK 2.x implement it. The Python and Rust SDKs still implement v1.0 and cannot create or read v1.1 files yet. No contract addresses are published.
+> **Protocol version.** These pages describe protocol v1.1, which is a draft. The contracts and the TypeScript SDK 2.x implement it. The Python and Rust SDKs still implement v1.0 and cannot create or read v1.1 files yet. The contracts are deployed on four testnets, and not on any mainnet: see [Contract Addresses](reference/contract-addresses.md).
 
 ## Architecture at a glance
 

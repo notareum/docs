@@ -7,8 +7,8 @@ Under v1.1 a `.nota` file is created by **minting** it: a transaction that passe
 ## What you need
 
 - Node.js 18 or newer.
-- A deployment of the Notareum contracts and an RPC URL for the chain it is on. No contract addresses are published yet, so for now that means a deployment of your own. The [contracts repository](https://github.com/notareum/contracts) explains how to start a local Hardhat node and deploy everything to it with one script.
-- An account with gas on that chain. Minting costs gas. The protocol's own `mintFee` is 0 NOTA initially.
+- An RPC URL for a chain the contracts are deployed on. This guide uses Ethereum Sepolia. The contracts are also on Polygon Amoy, BNB testnet, and Base Sepolia: see [Contract Addresses](../reference/contract-addresses.md). To work offline, deploy them to a local Hardhat node from the [contracts repository](https://github.com/notareum/contracts).
+- An account with gas on that chain. Use a key that holds nothing of value. Minting costs gas. The protocol's own `mintFee` is 0 NOTA initially.
 
 > **Python and Rust.** The Python and Rust SDKs implement protocol v1.0. They cannot create or read v1.1 files yet, so this guide is TypeScript only. See the [SDK Overview](../sdks/overview.md).
 
@@ -30,16 +30,16 @@ import { Notareum } from "@notareum/sdk";
 const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
 const signer = new ethers.Wallet(process.env.PRIVATE_KEY!, provider);
 
-// Replace each placeholder with an address from your own deployment.
+// Ethereum Sepolia. Other networks: reference/contract-addresses.
 const contracts = {
-  notaRegistry:       "0x...",
-  verificationEngine: "0x...",
-  validatorStaking:   "0x...",
-  veNota:             "0x...",
-  notaToken:          "0x...",
-  feeManager:         "0x...",
-  slashingManager:    "0x...",
-  accessManager:      "0x...",
+  notaRegistry:       "0xD3246f4524E97224ddEe101Cf17869515EB65B08",
+  verificationEngine: "0x270EA2Da0dF1f63bEe78c3bED4921Ad5cf149978",
+  validatorStaking:   "0xF8b94cb73dB1Ce15DFaC3Af055cC109d16c43ab1",
+  veNota:             "0xb8F446e4C6a2ac9dCae42dc9F87C73d6868b540f",
+  notaToken:          "0x1c8b99e850Ecf2dCEe1895D98eBC4f8f9fa51010",
+  feeManager:         "0xF9E1bA65374Bf1190BAd900bc98AD7D10cc1A08A",
+  slashingManager:    "0xD887c7f4eC6493cE7a828676A06e0BD011AD7Bad",
+  accessManager:      "0x75A8431b6C1371A1388d82B2B55Cb454689615d4",
   // conformanceGate is optional: the registry names its current gate.
 };
 
