@@ -584,7 +584,7 @@ interface MintContext {
 }
 ```
 
-`mintArguments` returns the arguments of `mint(nota, metadata, signature)` and of the gate's `check`, in order. Leave the signature out for an unsigned preflight. Releases after 2.0.0 throw a `NotaConformanceError` (rule G2) for a signature over 4,096 bytes.
+`mintArguments` returns the arguments of `mint(nota, metadata, signature)` and of the gate's `check`, in order. Leave the signature out for an unsigned preflight. Since 2.1.0 it throws a `NotaConformanceError` (rule G2) for a signature over 4,096 bytes.
 
 ## Format functions
 
@@ -632,7 +632,7 @@ interface ReadNotaOptions {
 | `NOTA_ZERO_HASH` | 32 zero bytes: the empty value of `metadataHash` and `supersedes` |
 | `NOTA_MAX_FILE_BYTES` | 65,536 |
 | `NOTA_MAX_METADATA_BYTES` | 32,768 |
-| `NOTA_MAX_SIGNATURE_BYTES` | 4,096. Added after 2.0.0 |
+| `NOTA_MAX_SIGNATURE_BYTES` | 4,096. Added in 2.1.0 |
 | `NOTA_FIELD_BYTE_LIMITS` | The UTF-8 byte limit of each content-layer string |
 | `MINT_WINDOW_SECONDS` | 86,400 (24 hours) |
 | `MAX_CLOCK_SKEW_SECONDS` | 900 (15 minutes) |

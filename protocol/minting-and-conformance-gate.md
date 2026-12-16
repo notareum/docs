@@ -218,7 +218,7 @@ Anyone can write a container by hand, so a reader cannot assume that the content
 
 A reader also checks that `controlProof` in the receipt is the value the gate gives for that content, signature scheme, and registry chain. It does not reject a file because a string is not in Unicode NFC, since the gate cannot check normalization.
 
-The TypeScript SDK applies these rules in `ntm.nota.read()`, `open()`, and `verify()`. Version 2.0.0 does not enforce the 4,096-byte limit on `erc1271` signatures; later versions do.
+The TypeScript SDK applies these rules in `ntm.nota.read()`, `open()`, and `verify()`. The 4,096-byte limit on `erc1271` signatures is enforced from version 2.1.0.
 
 ## Reconstruction
 

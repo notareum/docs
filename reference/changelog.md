@@ -8,7 +8,7 @@ This page summarizes the changelogs kept in the repositories themselves, which a
 |---|---|---|
 | Protocol specification | v1.0 stable, v1.1 draft | |
 | Contracts (`github.com/notareum/contracts`) | Pre-release | v1.1 (draft) |
-| TypeScript SDK (`@notareum/sdk`) | 2.0.0 | v1.1 (draft) |
+| TypeScript SDK (`@notareum/sdk`) | 2.1.0 | v1.1 (draft) |
 | Python SDK (`notareum`) | 0.1.0, installed from its git repository | v1.0 |
 | Rust SDK (`notareum`) | 0.1.0, installed from its git repository | v1.0 |
 
@@ -57,7 +57,7 @@ v1.1 is a draft and has not been released. It makes two changes to the workflow:
 The specification states these rules. The reference contracts do not enforce them yet.
 
 - **Request expiry.** Every social verification request has a deadline of `requestTimeout` (7 days; governance may set 1 to 30 days). After it, `submitAttestation` reverts and anyone may call `expireRequest`, which returns the file to `REGISTERED` and refunds the fee in proportion to the attestations that were not delivered.
-- **Signature size.** A signature is at most 4,096 bytes, under gate rule G2. The TypeScript SDK enforces it from the release after 2.0.0, when reading a file and before minting one.
+- **Signature size.** A signature is at most 4,096 bytes, under gate rule G2. The TypeScript SDK enforces it from 2.1.0, when reading a file and before minting one.
 - **Gate replacement role.** `setConformanceGate` moves from `ROLE_PROTOCOL_ADMIN` to a dedicated `ROLE_GATE_ADMIN` (role 7), granted with a 7-day execution delay.
 - **Content reports.** `reportNota` and its resolution functions are specified, and `NotareumSlashingManager` does not have them. The protocol changelog lists the first three items under this heading and counts content reports as added; the contracts README lists all four as not implemented.
 
@@ -94,6 +94,12 @@ All v1.0 parameters are unchanged.
 The first SDK release for protocol v1.1 (draft). It is not compatible with 1.x. See [Migrating from 1.x](../sdks/typescript/migrating-from-1x.md).
 
 ### Breaking changes
+## TypeScript SDK 2.1.0 – 2026-12-16
+
+- A contract account's signature over 4,096 bytes is rejected when a file is read.
+- A mint with such a signature is refused before anything is sent. The preflight reports rule G2, and `mintArguments` throws.
+- `NOTA_MAX_SIGNATURE_BYTES` is exported.
+
 
 - **Files.** A `.nota` file is a binary container, not JSON. `NotaBuilder`, `parse`, `validate`, `isValid`, and `serialize` are removed. `create()` is asynchronous, mints, and returns the file as bytes: there is no unminted `.nota` file. The v1.0 builder, parser, validator, and EIP-191 signer remain only under the legacy namespace.
 - **Registry.** `registerResource` and `revokeResource` are removed; minting is registration. `getResource` returns the v1.1 resource (type, chain, identifier, canonical file) or `null`, and `resolveAlias` returns a `notaId` instead of a `resourceId`.
