@@ -36,7 +36,7 @@ Notareum is an open protocol for sharing blockchain resources as verified `.nota
 
 If you are looking for the documentation itself, read it at **[docs.notareum.com](https://docs.notareum.com)**. This README is for people who want to edit it.
 
-> **Coverage.** The pages describe [protocol v1.1](https://github.com/notareum/protocol/tree/main/v1.1), which is still a draft: the binary container, minting through the Conformance Gate, and social verification of a minted file. The TypeScript SDK pages cover SDK 2.x, which implements that draft. The Python and Rust SDK pages document those SDKs as they are, and they still implement v1.0. Where the specification is ahead of the reference contracts, the page says so, and no contract addresses are published.
+> **Coverage.** The pages describe [protocol v1.1](https://github.com/notareum/protocol/tree/main/v1.1), which is still a draft: the binary container, minting through the Conformance Gate, and social verification of a minted file. The TypeScript SDK pages cover SDK 2.x, which implements that draft. The Python and Rust SDK pages document those SDKs as they are, and they still implement v1.0. Where the specification is ahead of the reference contracts, the page says so. The contracts are deployed on testnets only; the addresses are in [`reference/contract-addresses.md`](./reference/contract-addresses.md).
 
 ## What is in the docs
 
