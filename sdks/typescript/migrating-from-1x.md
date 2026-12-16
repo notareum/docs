@@ -65,7 +65,7 @@ const ntm = Notareum({
 });
 ```
 
-No v1.1 contract addresses are published. Use a local deployment while the protocol is a draft.
+The v1.1 contracts are deployed on four testnets: see [Contract Addresses](../../reference/contract-addresses.md). There is no mainnet deployment.
 
 ### 3. Replace create, sign, and serialize with a mint
 

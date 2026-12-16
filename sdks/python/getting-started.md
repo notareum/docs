@@ -51,7 +51,7 @@ ntm = Notareum(
 )
 ```
 
-No contract addresses are published; see [Contract Addresses](../../reference/contract-addresses.md). The SDK calls the v1.0 contract interface, so it needs a deployment of the v1.0 contracts and does not work against the v1.1 registry.
+The SDK calls the v1.0 contract interface, so it needs a deployment of the v1.0 contracts, and no address of one is published. It does not work against the v1.1 testnet deployments in [Contract Addresses](../../reference/contract-addresses.md).
 
 ## Your first .nota file
 

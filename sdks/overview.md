@@ -84,7 +84,7 @@ Two points carry through every page of the TypeScript documentation:
 - **`notaId` identifies a file. `resourceId` identifies the resource the file describes.** Several files can describe one resource.
 - **A registered file is not a verified one.** Every minted file is registered. Only a file that a quorum of staked validators approved is `VERIFIED`.
 
-> **No published deployment.** Protocol v1.1 is a draft and no contract addresses are published. The code samples use `"0x..."` placeholders. To run them, deploy the contracts to a local node and pass the addresses the deploy script prints.
+> **Testnet only.** Protocol v1.1 is a draft. Its contracts are deployed on Ethereum Sepolia, Polygon Amoy, BNB testnet, and Base Sepolia. Pass the addresses from [Contract Addresses](../reference/contract-addresses.md) wherever a code sample uses `contracts` or a `"0x..."` placeholder.
 
 ## Entry points
 

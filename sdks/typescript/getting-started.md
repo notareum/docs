@@ -39,21 +39,21 @@ const ntm = Notareum({
   provider,
   signer,
   contracts: {
-    notaRegistry:       "0x...",
-    verificationEngine: "0x...",
-    validatorStaking:   "0x...",
-    veNota:             "0x...",
-    notaToken:          "0x...",
-    feeManager:         "0x...",
-    slashingManager:    "0x...",
-    accessManager:      "0x...",
+    notaRegistry:       "0xD3246f4524E97224ddEe101Cf17869515EB65B08",
+    verificationEngine: "0x270EA2Da0dF1f63bEe78c3bED4921Ad5cf149978",
+    validatorStaking:   "0xF8b94cb73dB1Ce15DFaC3Af055cC109d16c43ab1",
+    veNota:             "0xb8F446e4C6a2ac9dCae42dc9F87C73d6868b540f",
+    notaToken:          "0x1c8b99e850Ecf2dCEe1895D98eBC4f8f9fa51010",
+    feeManager:         "0xF9E1bA65374Bf1190BAd900bc98AD7D10cc1A08A",
+    slashingManager:    "0xD887c7f4eC6493cE7a828676A06e0BD011AD7Bad",
+    accessManager:      "0x75A8431b6C1371A1388d82B2B55Cb454689615d4",
     // conformanceGate is optional: the registry names its current gate.
   },
   confirmations: 1,
 });
 ```
 
-> **No published deployment.** Protocol v1.1 is a draft and no contract addresses are published. To try the SDK, deploy the [contracts](../../smart-contracts/overview.md) to a local node and use the addresses the deploy script prints. See [Contract Addresses](../../reference/contract-addresses.md).
+> **Testnet only.** These are the Ethereum Sepolia addresses. The contracts are also deployed on Polygon Amoy, BNB testnet, and Base Sepolia, and not on any mainnet. See [Contract Addresses](../../reference/contract-addresses.md). For a local chain, pass the addresses the deploy script prints.
 
 Configuration options:
 

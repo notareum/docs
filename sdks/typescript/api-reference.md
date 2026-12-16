@@ -47,7 +47,7 @@ interface RegistryDeployment {
 }
 ```
 
-No contract addresses are published for protocol v1.1. See [Contract Addresses](../../reference/contract-addresses.md).
+The v1.1 testnet deployments are listed in [Contract Addresses](../../reference/contract-addresses.md).
 
 ## `NotaFileClient` (`ntm.nota`)
 
