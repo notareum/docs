@@ -96,6 +96,8 @@ Governance can adjust burn and treasury allocation within bounds:
 
 `setBurnRate(uint256 rate)` and `setTreasuryRate(uint256 rate)` are restricted to `ROLE_PROTOCOL_ADMIN`.
 
+The treasury share goes to the address configured in the fee manager of each deployment. The Notareum treasury account is listed under [EVM treasury](../reference/contract-addresses.md#evm-treasury); the testnet deployments do not pay into it.
+
 ## Distribution formula
 
 Given `total = pendingFees`:

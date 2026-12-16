@@ -23,6 +23,8 @@ pie title Initial token distribution
 | Investors | 10% | 100,000,000 | 3-year vest, 6-month cliff |
 | Treasury | 8% | 80,000,000 | Governance-controlled, long-term protocol funding |
 
+The address of the treasury account is in [Contract Addresses](../reference/contract-addresses.md#evm-treasury).
+
 ## Vesting schedules
 
 - **Team**: 4-year linear vest with a 1-year cliff. No tokens unlock in year one. Tokens vest monthly thereafter.

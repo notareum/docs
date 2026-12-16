@@ -54,6 +54,32 @@ These three networks share one set of addresses. They are still separate deploym
 
 The [dApp](https://app.notareum.com) runs on all four networks. Pick one in the app.
 
+## EVM treasury
+
+The Notareum treasury has one address on every EVM network it uses:
+
+```text
+0x6Da6fC91D98ccf6D2A85802B6bBD6bCC6a067095
+```
+
+| Network | Chain ID | Explorer |
+|---|---|---|
+| Ethereum | 1 | [Etherscan](https://etherscan.io/address/0x6Da6fC91D98ccf6D2A85802B6bBD6bCC6a067095) |
+| Polygon | 137 | [PolygonScan](https://polygonscan.com/address/0x6Da6fC91D98ccf6D2A85802B6bBD6bCC6a067095) |
+| BNB Smart Chain | 56 | [BscScan](https://bscscan.com/address/0x6Da6fC91D98ccf6D2A85802B6bBD6bCC6a067095) |
+| Base | 8453 | [BaseScan](https://basescan.org/address/0x6Da6fC91D98ccf6D2A85802B6bBD6bCC6a067095) |
+| Arbitrum One | 42161 | [Arbiscan](https://arbiscan.io/address/0x6Da6fC91D98ccf6D2A85802B6bBD6bCC6a067095) |
+| OP Mainnet (Optimism) | 10 | [OP Etherscan](https://optimistic.etherscan.io/address/0x6Da6fC91D98ccf6D2A85802B6bBD6bCC6a067095) |
+| Linea | 59144 | [LineaScan](https://lineascan.build/address/0x6Da6fC91D98ccf6D2A85802B6bBD6bCC6a067095) |
+
+The treasury is a smart contract vault. Its address is the same on each of these networks, and the contract is created on a network when the treasury first sends a transaction there. Until then an explorer shows the address without contract code. That is expected, and funds sent to it are held at the address.
+
+Send funds only on a network in this table. The vault cannot be created on every EVM network, so funds sent to the same address elsewhere may not be recoverable.
+
+The testnet deployments above do not pay into this account.
+
+Check the address against this page before you send anything, and do not take a treasury address from a message or a social post.
+
 ## Why the registry address matters
 
 Addresses are not only configuration in v1.1. A file's identity depends on them.
