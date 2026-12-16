@@ -2,7 +2,7 @@
 
 Frequently asked questions about the Notareum protocol, token, validator economics, and integration patterns. Each answer links to the canonical doc for further reading.
 
-Answers describe protocol v1.1 (draft). No contract addresses are published yet.
+Answers describe protocol v1.1 (draft). The contracts are deployed on four testnets: see [Contract Addresses](contract-addresses.md).
 
 ## Protocol basics
 
@@ -48,6 +48,8 @@ No. ENS resolves names to addresses on Ethereum. Notareum differs in four ways:
 Notareum has its own aliases, such as `alice.nota`. An alias must end in `.nota`, so an ENS name cannot be used as one, though a file's metadata can record an ENS name. See [Wallet Address Sharing](../use-cases/wallet-address-sharing.md).
 
 ### Which chains does Notareum support?
+
+The registry itself runs on four testnets today: Ethereum Sepolia, Polygon Amoy, BNB testnet, and Base Sepolia. What a file can *describe* is a separate matter.
 
 The format is chain-agnostic. A file names its chain with `chain.name` and `chain.chainId`, where the chain ID is the EIP-155 ID for an EVM chain and `0` for a chain that has none, such as Bitcoin or Solana.
 
@@ -191,7 +193,7 @@ In the first phase of the governance roadmap, veNOTA votes are signalling votes 
 
 ### When will mainnet launch?
 
-No date is published. Protocol v1.1 is still a draft, and the specification sets requirements that must be met before a mainnet deployment, among them three independent audits, formal verification of the core contracts, a published conformance test suite for the file format, and a bug bounty that has run on testnet for at least 30 days. See [Security](../protocol/security.md) and the [Changelog](changelog.md).
+No date is published. The contracts run on four [testnets](contract-addresses.md) today. Protocol v1.1 is still a draft, and the specification sets requirements that must be met before a mainnet deployment, among them three independent audits, formal verification of the core contracts, a published conformance test suite for the file format, and a bug bounty that has run on testnet for at least 30 days. See [Security](../protocol/security.md) and the [Changelog](changelog.md).
 
 ## Licensing and usage
 
