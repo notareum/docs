@@ -18,7 +18,7 @@ What minting does not give you is social verification. A minted file has the sta
 
 ## Prerequisites
 
-- A deployment of the Notareum contracts. No addresses are published yet; see the [contracts repository](https://github.com/notareum/contracts) for a local deployment.
+- A deployment of the Notareum contracts: one of the [testnets](../reference/contract-addresses.md), or a local one from the [contracts repository](https://github.com/notareum/contracts).
 - An account with gas on the registry chain to submit the transaction.
 - NOTA for the fees, if any apply: `mintFee` is 0 initially, and `aliasFee` is charged when the mint registers a new alias.
 

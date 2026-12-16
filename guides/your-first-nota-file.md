@@ -12,7 +12,7 @@ Under protocol v1.1 (draft) a file is created by minting it through the registry
 ## Prerequisites
 
 - Node.js 18 or newer.
-- A deployment of the Notareum contracts and an RPC URL for its chain. No contract addresses are published yet. The [contracts repository](https://github.com/notareum/contracts) shows how to deploy everything to a local Hardhat node.
+- A deployment of the Notareum contracts and an RPC URL for its chain. The contracts are on four [testnets](../reference/contract-addresses.md). The [contracts repository](https://github.com/notareum/contracts) shows how to deploy everything to a local Hardhat node instead.
 - A private key with gas on that chain. A throwaway key is fine for the tutorial.
 
 The examples use the TypeScript SDK 2.x. The Python and Rust SDKs implement protocol v1.0 and cannot create or read v1.1 files yet.

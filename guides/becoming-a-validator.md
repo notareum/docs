@@ -19,7 +19,7 @@ Full economics are on the [Staking and Tiers](../protocol/staking-and-tiers.md) 
 
 ## Prerequisites
 
-- An account holding enough NOTA for the tier you target. No public deployment is published yet, so there is no public market to point to. On a local deployment the deployer account holds the initial supply.
+- An account holding enough NOTA for the tier you target. There is no mainnet deployment, so there is no market for it. On the [testnets](../reference/contract-addresses.md) and on a local deployment the deployer account holds the initial supply, and there is no faucet for test NOTA yet.
 - Gas on the registry chain for a handful of transactions (approval, stake, attestations, later unstake).
 - A service that watches for `VerificationRequested` events, runs your checks, and submits attestations. Attesting by hand does not scale past a few requests.
 

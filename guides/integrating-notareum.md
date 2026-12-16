@@ -68,12 +68,12 @@ const ntm = Notareum({
   contracts, // the addresses of the deployment you pin, as in the Quick Start
   trustedRegistries: [
     // Other deployments you accept files from, if any.
-    { chainId: 11155111, address: "0x..." },
+    { chainId: 84532, address: "0x92580851818Bd4CcAc7D622902c1e797b899Ce38" }, // Base Sepolia
   ],
 });
 ```
 
-A file that names any other registry makes `open` and `verify` throw `UntrustedRegistryError`. No registry addresses are published yet; pin the deployments you have chosen to trust and ship that list with your product.
+A file that names any other registry makes `open` and `verify` throw `UntrustedRegistryError`. Pin the deployments you have chosen to trust and ship that list with your product. The registries published so far are on testnets: see [Contract Addresses](../reference/contract-addresses.md). Do not let a production build trust a testnet registry.
 
 ## Minimum viable integration
 
