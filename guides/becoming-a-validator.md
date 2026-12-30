@@ -124,7 +124,7 @@ Voting differently from other validators is not an offence. Slashing happens thr
 
 1. Anyone can report a validator with `reportValidator`, naming the file whose verification is in question, supplying evidence, and posting a bond.
 2. An arbitrator reviews the evidence.
-3. On a guilty verdict, your tier's slash rate is applied to your stake, the slashed NOTA is burned, and the reporter gets the bond back plus a reward of 10% of the slashed amount. On an innocent verdict the reporter's bond is burned.
+3. On a guilty verdict, your tier's slash rate is applied to your stake. The reporter gets the bond back plus 10% of the slashed NOTA, and the rest of it is burned. On an innocent verdict the reporter's bond is burned.
 
 What exposes you is approving a file that fails any check in Step 4. Approving a `CLAIMED` file without evidence of control is the clearest example. See [Slashing](../protocol/slashing.md) and [Dispute Resolution](../protocol/dispute-resolution.md).
 

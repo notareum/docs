@@ -198,7 +198,7 @@ The version number of the Conformance Gate rules a file passed at mint. It is st
 The `SIGN` object of a `.nota` file. For an externally owned account it is a 65-byte ECDSA (secp256k1) signature over the `notaId`, made as an EIP-712 typed-data signature; for a contract account on the registry chain it is an ERC-1271 signature. The signer must equal `issuer.account`. v1.0 signed an EIP-191 message built from part of the file; v1.1 signs the whole content layer.
 
 ### Slashing
-The reduction of a validator's staked NOTA as the penalty of a guilty verdict in a dispute. The rate depends on the validator's tier: 25% for `BASIC`, 35% for `PROFESSIONAL`, 50% for `ENTERPRISE`, 75% for `INSTITUTIONAL`. Slashed tokens are burned. See [Slashing](../protocol/slashing.md).
+The reduction of a validator's staked NOTA as the penalty of a guilty verdict in a dispute. The rate depends on the validator's tier: 25% for `BASIC`, 35% for `PROFESSIONAL`, 50% for `ENTERPRISE`, 75% for `INSTITUTIONAL`. The reporter receives 10% of the slashed tokens and the rest is burned. See [Slashing](../protocol/slashing.md).
 
 ### Social verification
 Verification of a minted file by the Verification Engine: independent staked validators check the file and reach a quorum. It is optional, and it is what v1.0 called simply verification. Its outcome is the status `VERIFIED`. See [Verification Engine](../protocol/verification-engine.md).

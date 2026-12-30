@@ -42,7 +42,7 @@ All minting requires a governance proposal to pass. There is no privileged minte
 NOTA is burned through four mechanisms:
 
 1. **Fee burns**: a percentage of every verification fee is burned, creating deflationary pressure proportional to protocol usage.
-2. **Slashing burns**: when a validator is slashed, a portion of the slashed stake is burned. The remainder flows to disputers and the treasury.
+2. **Slashing burns**: when a validator is slashed, 90% of the slashed stake is burned. The other 10% goes to the reporter who raised the dispute.
 3. **Failed dispute burns**: bonds posted for disputes that are deemed frivolous are burned, discouraging griefing.
 4. **Alias registration burns**: a portion of alias fees is burned, linking the value of aliases to overall token scarcity.
 
