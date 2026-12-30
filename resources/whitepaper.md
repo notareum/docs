@@ -1,128 +1,68 @@
 # Whitepaper
 
-The Notareum Protocol whitepaper is the canonical long-form reference for the protocol's design rationale, cryptographic model, economic analysis, and roadmap. It is MIT-licensed alongside the rest of the project and built from LaTeX source at `github.com/notareum/whitepaper`.
+The Notareum Protocol whitepaper explains the design of the protocol: the `.nota` file format, how files are minted and verified, the economics of the validator network, and the distribution of the NOTA token. It is MIT-licensed, and its LaTeX source is at [github.com/notareum/whitepaper](https://github.com/notareum/whitepaper).
 
-> **The whitepaper predates protocol v1.1.** It describes the v1.0 design, in which a `.nota` file is a signed JSON document that is registered and then verified. In v1.1 a file is a binary container created by minting it, every file is registered from the moment it exists, and validator consensus is the optional second stage called social verification. The section summaries below describe the whitepaper as published. For the current version, read the [Protocol Overview](../protocol/overview.md) and the [v1.1 specification](https://github.com/notareum/protocol/tree/main/v1.1).
+> **Current version: 1.1, November 2026.** It describes protocol v1.1, the active version. The paper explains and argues; it does not specify. The exact rules are in the [v1.1 specification](https://github.com/notareum/protocol/tree/main/v1.1), and where the two differ the specification is the authority.
 
 ## Download
 
-- **Latest PDF:** https://github.com/notareum/whitepaper/releases/latest/download/notareum-whitepaper.pdf
+| Version | Date | Pages | PDF | Describes |
+|---|---|---|---|---|
+| **1.1** | November 2026 | 15 | [Download](https://notareum.com/whitepaper/notareum-whitepaper-v1.1.pdf) | Protocol v1.1. A `.nota` file is a binary container, created by minting it through the Conformance Gate. |
+| 1.0 | February 2026 | 10 | [Download](https://github.com/notareum/whitepaper/raw/main/notareum.v1.0.pdf) | Protocol v1.0. A `.nota` file is a signed JSON document that can be registered and then verified. |
 
-The PDF is regenerated on every tagged release. Tag names follow the protocol version (`v1.0.0-alpha`, `v1.0.0`, etc.). Each release attaches:
+A released PDF keeps its version number and is never overwritten. The paper also has a page at [notareum.com/whitepaper](https://notareum.com/whitepaper/).
 
-- `notareum-whitepaper.pdf` (paper body)
-- `notareum-whitepaper.tex.tar.gz` (source archive)
-- `SHA256SUMS` (file hashes)
-- `SHA256SUMS.sig` (GPG signature over the SHA256SUMS)
+## What changed in version 1.1
+
+- **The file format.** A `.nota` file is a structured binary container instead of a bare JSON document. JSON remains the content layer.
+- **How a file is created.** A mint transaction passes the content through an on-chain Conformance Gate. Registration is no longer a separate, optional step, so every file is registered from the moment it exists.
+- **Two stages of verification.** Registry verification is automatic and applies to every file. Verification by staked validators, the only kind in version 1.0, becomes the optional second stage and is called social verification.
+
+The verification levels, the validator tiers, and the token economics of version 1.0 are unchanged.
 
 ## Sections
 
-The whitepaper is organized into six major sections. Line counts below are approximate for the current alpha release.
-
-### 1. Introduction and motivation
-
-Framing the problem Notareum addresses: the absence of a cryptographically verifiable, chain-agnostic identity layer for blockchain resources. Discusses the cost of phishing, address substitution, and impersonation in the current stack, with estimates of aggregate user losses. States the design goals: chain-agnostic, human-readable, cryptographically verifiable, extensible, lightweight.
-
-### 2. Protocol specification
-
-Formal definition of the protocol as the tuple `N = (U, V, F, Sigma, Gamma)` where:
-
-- `U` is the set of users and issuers.
-- `V` is the validator set.
-- `F` is the mapping from users to registered resources.
-- `Sigma` is the set of cryptographic signatures over `.nota` payloads.
-- `Gamma` is the governance and slashing ruleset.
-
-Specifies the `.nota` file schema (v1.0), canonical serialization rules, and the deterministic `resourceId` computation. Details the verification request lifecycle, attestation structure, dispute window mechanics, and revocation semantics.
-
-### 3. Cryptographic model
-
-Defines signing and verification for every supported chain family:
-
-- EVM: ECDSA over secp256k1 with Ethereum's personal-message domain separator.
-- Solana: Ed25519 over canonical bytes with no domain separator overhead.
-- Bitcoin: BIP-340 Schnorr signatures over secp256k1 with tagged hashes.
-- Cosmos: secp256k1 ECDSA with Amino-compatible canonical encoding or direct encoding as applicable.
-
-Analyzes the Byzantine fault tolerance of the validator set under honest-majority assumptions. For an `n`-validator quorum with independent failure probability `p`, the quorum-fail probability is bounded by:
-
-```
-P_fail ≤ sum(k=ceil(r*n)..n, C(n,k) * p^k * (1-p)^(n-k))
-```
-
-where `r` is the required approval ratio. At the Institutional level (n=15, r=0.75, p=0.05), `P_fail < 1e-3`; with the additional dispute window and slashing, the effective post-dispute failure rate is several orders of magnitude lower.
-
-### 4. Economic model
-
-Establishes the incentive structure:
-
-- **Fee flows.** Registration, verification, and dispute fees paid in NOTA, split 40% treasury, 20% burn, 40% validator rewards.
-- **Staking yield.** Baseline yield funded from the treasury validator-incentive allocation.
-- **Attestation rewards.** Per-round allocation proportional to tier multiplier.
-- **Slashing losses.** Rates per tier per reason; destination splits send shares to burn, treasury, and disputer.
-
-Derives the equilibrium validator population under varying fee and reward parameters. Models attacker cost as `C_attack = n * stake_tier + expected_slash_loss` and shows that for Institutional-level attacks the cost exceeds the achievable gain by an order of magnitude under reasonable assumptions.
-
-### 5. SDK coverage
-
-Describes the three production SDKs (TypeScript, Python, Rust), their unified surface (`ntm.nota`, `ntm.registry`, `ntm.verification`, `ntm.staking`, `ntm.governance`, `ntm.fee`), and the byte-identical canonical serialization that ensures cross-SDK interoperability. Lists language-specific choices: `ethers` v6 for TS, `web3.py` 7 for Python, `alloy` for Rust.
-
-Summarizes test coverage: 159 TypeScript tests, 189 Python tests, approximately 127 Rust tests passing across unit, integration, and property-based suites.
-
-### 6. Roadmap
-
-Outlines the release milestones from alpha through mainnet, including:
-
-- Audit completion and formal verification of core invariants.
-- Additional chain integrations beyond the initial EVM + Solana + Bitcoin + Cosmos set.
-- ZK-attestation scheme for privacy-preserving verification without exposing issuer identity.
-- Governance decentralization milestones: foundation multisig phase-out, fully on-chain governance.
-- Ecosystem programs for wallet integrations, validator onboarding, and developer grants.
+1. **Introduction.** The problem, the vision, the paper's contributions, and the changes in version 1.1. The protocol is defined as the tuple `N = (U, V, F, G, Sigma, Gamma)`: issuers, validators, the mapping from issuers to the resources their files describe, the Conformance Gate, signatures, and the governance and slashing ruleset.
+2. **The `.nota` file format.** Design principles, the container structure, the content layer, signature and file identity, resource types, and what a reader may conclude from a file. See [.nota File Format](../protocol/nota-file-format.md).
+3. **Minting and the Conformance Gate.** The mint flow, the gate as a predicate, control proofs, and what the gate cannot decide. See [Minting and the Conformance Gate](../protocol/minting-and-conformance-gate.md).
+4. **Social verification: the Verification Engine.** File status, validator tiers, consensus, security analysis, staking and slashing, and dispute resolution. See [Verification Engine](../protocol/verification-engine.md).
+5. **Token economics.** Token utility, allocation, the goal-oriented distribution model, and burning. See [Tokenomics](../token/tokenomics.md) and [Fee Model](../protocol/fee-model.md).
+6. **Use cases and trust model.** Address sharing, contract invocation, NFT and asset transfer, institutional verification, and payment requests.
+7. **SDK and integration architecture.** The SDKs, their core modules, and integration by wallets and exchanges. For what each SDK supports today, see the [SDK Overview](../sdks/overview.md).
+8. **Protocol security and risk assessment.** Contract architecture, the risk matrix, mitigations, and competitive positioning. See [Security](../protocol/security.md).
+9. **Cross-chain expansion and future work.** The expansion roadmap, cross-chain identity, privacy, and the evolution of the format, of verification, and of governance.
+10. **Conclusion.**
 
 ## Building from source
 
+You need a TeX distribution with `pdflatex`, such as TeX Live or MacTeX.
+
 ```bash
-git clone github.com/notareum/whitepaper
+git clone https://github.com/notareum/whitepaper
 cd whitepaper
-make          # builds notareum-whitepaper.pdf via latexmk
-make clean    # removes build artifacts
-make verify   # re-runs SHA256SUMS check
+latexmk -pdf main.tex   # writes main.pdf
+latexmk -c              # clears the build artifacts
 ```
 
-Requirements:
-
-- TeX Live 2023 or newer (with `xelatex`).
-- `latexmk`.
-- `biber` for bibliography processing.
-- `GNU Make`.
-
-A Docker build context is provided for reproducibility:
-
-```bash
-docker build -t notareum-whitepaper .
-docker run --rm -v "$PWD:/out" notareum-whitepaper
-```
-
-The Docker build pins every TeX package and font, producing bit-identical PDF across environments.
+Without `latexmk`, run `pdflatex main.tex` twice so that the cross-references resolve. The bibliography is written inline, so there is no BibTeX step.
 
 ## Citing
 
-BibTeX entry:
+> Notareum Labs. "The Notareum Protocol: A Universal Transfer Interface for Verified Blockchain Resource Sharing." Working Paper v1.1, November 2026.
 
 ```bibtex
 @techreport{notareum2026,
-  title   = {Notareum Protocol: A Universal Transfer Interface for Web3},
-  author  = {Notareum Contributors},
-  year    = {2026},
-  month   = {4},
-  note    = {v1.0.0-alpha},
-  url     = {https://github.com/notareum/whitepaper}
+  title       = {The Notareum Protocol: A Universal Transfer Interface for Verified Blockchain Resource Sharing},
+  author      = {{Notareum Labs}},
+  institution = {Notareum Labs},
+  type        = {Working Paper},
+  number      = {v1.1},
+  year        = {2026},
+  month       = nov,
+  url         = {https://notareum.com/whitepaper}
 }
 ```
-
-## Errata and updates
-
-Corrections and clarifications are tracked in `ERRATA.md` at the whitepaper repository root. Substantive changes (new sections, corrected formulas) produce a new tagged release. Minor fixes (typos, formatting) are collected into each release without retroactive republication.
 
 ## Related pages
 
