@@ -98,14 +98,27 @@ Every minted file is `REGISTERED`. That is registry verification: a contract che
 
 `VERIFIED` is the outcome of social verification, the optional second stage in which a quorum of staked validators attests to the file. Contracts and applications that read the registry must check the status themselves and must not treat a registered file as a verified one.
 
+## Upgrades
+
+Seven of the nine contracts are upgradeable: the registry, the verification engine, the NOTA token, veNOTA, validator staking, the fee manager, and the slashing manager. Each runs behind an ERC-1967 proxy and follows the UUPS pattern. The proxy's address is the contract's address. An upgrade replaces the code behind it and keeps the address, the balances, and all stored state, so every `notaId` stays valid.
+
+The other two are replaced instead:
+
+- **ConformanceGate** holds no state. `setConformanceGate` points the registry at a new gate, and each record keeps the ruleset that admitted it.
+- **AccessManager** authorizes the upgrades of everything else. Its `updateAuthority` moves a contract to a new manager.
+
+`upgradeToAndCall` answers to `ROLE_UPGRADER`, a role that does nothing else. **An upgrade can change any rule of a contract, including its constants**, so the specification requires every grant of the role to carry an execution delay of at least 7 days. An upgrade is scheduled, is public for the whole delay, can be cancelled during it, and is executed afterwards. Upgrades stay possible while a contract is paused.
+
+The contracts do not enforce that minimum: the delay is part of each grant. To see who can upgrade a deployment and how much notice you would get, read the role from its access manager. See [AccessManager](access-manager.md#upgrading-contracts).
+
+> On the testnets nobody holds `ROLE_UPGRADER` yet. The deployer is the admin and can grant it. Polygon Amoy still runs contracts that are not upgradeable. See [Contract Addresses](../reference/contract-addresses.md).
+
 ## Deployment
 
-The contracts are not upgradeable. There are no proxies. A defect is fixed by deploying a new contract and migrating. The one component designed to be replaced is the Conformance Gate, which the registry points to and which `setConformanceGate` can swap.
-
-`scripts/deploy-all.ts` deploys in this order:
+`scripts/deploy-all.ts` deploys in this order. For an upgradeable contract, each step deploys the implementation and then a proxy that is initialized in the same transaction:
 
 1. `NotareumAccessManager`, with the deployer as initial admin
-2. `NotareumNOTAToken`, which mints the initial supply to the deployer
+2. `NotareumNOTAToken`, which mints the initial supply to the address it is given, here the deployer
 3. `NotareumVeNOTA`
 4. `NotareumValidatorStaking`
 5. `NotareumNotaRegistry`
@@ -149,7 +162,7 @@ Every pausable contract also emits `ContractPaused` and `ContractUnpaused`.
 
 ## Parameters in the code
 
-These are constants or constructor defaults in the repository. The [protocol specification](https://github.com/notareum/protocol) is the authority on what they should be.
+These are constants or initializer defaults in the repository. The [protocol specification](https://github.com/notareum/protocol) is the authority on what they should be.
 
 **Social verification** (`NotareumVerificationEngine`)
 
@@ -178,7 +191,7 @@ These are constants or constructor defaults in the repository. The [protocol spe
 | Gate ruleset | 1 |
 | Mint window and clock skew | 24 hours and 15 minutes |
 | `mintFee` | 0 at deployment, hard cap 10 NOTA |
-| Alias fee | Set by the registry's constructor; `deploy-all.ts` passes 100 NOTA |
+| Alias fee | Set when the registry is initialized; `deploy-all.ts` passes 100 NOTA |
 | Rejected verification request | 50% of the fee refunded |
 | Dispute bond | 1,000, 5,000, or 25,000 NOTA by level |
 | Reporter reward | 10% of the slashed amount |
@@ -220,7 +233,9 @@ npx hardhat node
 npx hardhat run scripts/deploy-all.ts --network localhost
 ```
 
-The script prints every address when it finishes. `hardhat.config.ts` also defines `sepolia`, `polygonAmoy`, `bscTestnet`, and `baseSepolia`. The addresses already deployed there are in [Contract Addresses](../reference/contract-addresses.md).
+`scripts/upgrade.ts` upgrades one contract. It first checks the new version's storage layout against the deployed one and stops if they are incompatible. The [repository's README](https://github.com/notareum/contracts#upgrades) has the rules for changing an upgradeable contract.
+
+The deployment script prints every address when it finishes. `hardhat.config.ts` also defines `sepolia`, `polygonAmoy`, `bscTestnet`, and `baseSepolia`. The addresses already deployed there are in [Contract Addresses](../reference/contract-addresses.md).
 
 ## Using the contracts from an application
 
