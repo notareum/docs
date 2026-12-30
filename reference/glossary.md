@@ -2,7 +2,7 @@
 
 Canonical definitions for every Notareum term. Use this page as the shared vocabulary between protocol, contracts, SDKs, and integrations. Terms are grouped alphabetically.
 
-Definitions follow protocol v1.1 (draft). Where a term changed from v1.0, the entry says so.
+Definitions follow protocol v1.1. Where a term changed from v1.0, the entry says so.
 
 > **Specified, not yet implemented.** Four things on this page are in the v1.1 specification but not in the reference contracts yet: content reports, request expiry, the 4,096-byte signature limit, and `ROLE_GATE_ADMIN`. Each entry that depends on one of them says so.
 
@@ -257,7 +257,7 @@ The mechanism of locking a token for a period to receive time-weighted governanc
 ## W
 
 ### Whitepaper
-"The Notareum Protocol: A Universal Transfer Interface for Verified Blockchain Resource Sharing", the research document from which the specification is derived. It predates the v1.1 draft. See [Whitepaper](../resources/whitepaper.md).
+"The Notareum Protocol: A Universal Transfer Interface for Verified Blockchain Resource Sharing", the research document from which the specification is derived. It predates protocol v1.1. See [Whitepaper](../resources/whitepaper.md).
 
 ## Related pages
 

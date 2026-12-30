@@ -2,7 +2,7 @@
 
 Frequently asked questions about the Notareum protocol, token, validator economics, and integration patterns. Each answer links to the canonical doc for further reading.
 
-Answers describe protocol v1.1 (draft). The contracts are deployed on four testnets: see [Contract Addresses](contract-addresses.md).
+Answers describe protocol v1.1. The contracts are deployed on four testnets: see [Contract Addresses](contract-addresses.md).
 
 ## Protocol basics
 
@@ -92,7 +92,7 @@ See [VerificationEngine](../smart-contracts/verification-engine.md).
 
 ### Is protocol v1.1 final?
 
-No. v1.1 is a draft. The reference contracts and the TypeScript SDK 2.x implement the draft, and a few rules written after that implementation are specified but not enforced yet: request expiry for social verification, the 4,096-byte limit on a signature, the dedicated role for replacing the Conformance Gate, and content reports. See the [Changelog](changelog.md).
+v1.1 is the active version of the protocol and supersedes v1.0. The reference contracts and the TypeScript SDK 2.x implement it, and a few rules written after that implementation are specified but not enforced yet: request expiry for social verification, the 4,096-byte limit on a signature, the dedicated role for replacing the Conformance Gate, and content reports. See the [Changelog](changelog.md).
 
 ### Which SDKs support v1.1?
 
@@ -193,7 +193,7 @@ In the first phase of the governance roadmap, veNOTA votes are signalling votes 
 
 ### When will mainnet launch?
 
-No date is published. The contracts run on four [testnets](contract-addresses.md) today. Protocol v1.1 is still a draft, and the specification sets requirements that must be met before a mainnet deployment, among them three independent audits, formal verification of the core contracts, a published conformance test suite for the file format, and a bug bounty that has run on testnet for at least 30 days. See [Security](../protocol/security.md) and the [Changelog](changelog.md).
+No date is published. The contracts run on four [testnets](contract-addresses.md) today. The specification sets requirements that must be met before a mainnet deployment, among them three independent audits, formal verification of the core contracts, a published conformance test suite for the file format, and a bug bounty that has run on testnet for at least 30 days. See [Security](../protocol/security.md) and the [Changelog](changelog.md).
 
 ## Licensing and usage
 

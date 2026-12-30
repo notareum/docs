@@ -1,8 +1,8 @@
 # Contract Addresses
 
-The v1.1 (draft) contracts are deployed on four public testnets. There is no mainnet deployment.
+The v1.1 contracts are deployed on four public testnets. There is no mainnet deployment.
 
-> **Testnet only.** The v1.1 specification is still a draft and no audit report has been published. These deployments are for testing: they can be replaced, files minted on them have no standing anywhere else, and test NOTA has no value.
+> **Testnet only.** No audit report has been published. These deployments are for testing: they can be replaced, files minted on them have no standing anywhere else, and test NOTA has no value.
 
 ## Testnet deployments
 

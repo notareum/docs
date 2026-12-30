@@ -1,6 +1,6 @@
 # Error Codes
 
-This page lists the errors of protocol v1.1 (draft) in three layers:
+This page lists the errors of protocol v1.1 in three layers:
 
 1. **Conformance Gate rules.** A mint that breaks a rule reverts with `ConformanceFailed(rule)`, where `rule` is a number from 1 to 13.
 2. **Contract errors.** Every contract reverts with Solidity custom errors. The name of the custom error is the identifier.
