@@ -109,8 +109,8 @@ This returns the locked NOTA to the owner and burns the lock's NFT. Calling it b
 
 ## Good participation hygiene
 
-- **Read proposals fully before voting.** A parameter change can move real economic outcomes. A replacement of the Conformance Gate changes what content every future mint must pass.
-- **Check the delay.** The specification calls for a timelock on parameter changes and a seven-day delay on gate replacement, so there is time to respond to a change you disagree with.
+- **Read proposals fully before voting.** A parameter change can move real economic outcomes. A replacement of the Conformance Gate changes what content every future mint must pass, and a contract upgrade can change any rule of that contract.
+- **Check the delay.** The specification calls for a timelock on parameter changes and a delay of at least seven days on gate replacement and contract upgrades, so there is time to respond to a change you disagree with.
 - **Follow the discussion.** Forum and community channels carry context that a proposal's on-chain description cannot.
 - **Maintain a live lock.** A lock that has decayed to zero gives no voice. Extend it if you want sustained influence.
 

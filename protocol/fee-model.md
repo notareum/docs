@@ -27,7 +27,7 @@ Creating a `.nota` file requires a transaction, so creation always costs gas on 
 | Collected by | `NotareumNotaRegistry`, in the mint transaction, in one transfer with any `aliasFee` |
 | Destination | The registry's `feeCollector`, which should be `NotareumFeeManager`, accounted as `FeeType.MINT` |
 
-The initial value is zero because creating a file is the action the protocol most needs to be free of friction, and a wallet that wants to sponsor mints should not have to acquire NOTA to do so. Gas is the floor that prices registry spam. Governance may raise `mintFee` if spam appears, up to the cap. `MAX_MINT_FEE` is a contract constant, not a governance parameter, so no vote can raise the cost of creation beyond it.
+The initial value is zero because creating a file is the action the protocol most needs to be free of friction, and a wallet that wants to sponsor mints should not have to acquire NOTA to do so. Gas is the floor that prices registry spam. Governance may raise `mintFee` if spam appears, up to the cap. `MAX_MINT_FEE` is a contract constant, not a governance parameter, so no parameter vote can raise the cost of creation beyond it. Only an [upgrade](governance.md#upgrading-contracts) of the registry can change it.
 
 The mint fee is an initial value. It has not been put to a governance vote.
 
