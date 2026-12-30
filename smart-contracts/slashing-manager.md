@@ -14,7 +14,7 @@ flowchart TD
     B --> C[Evidence hash stored on-chain]
     C --> D{Arbitrator verdict}
     D -->|Guilty| E[Validator stake slashed]
-    E --> F[Slashed NOTA sent to the burn address]
+    E --> F[90% of the slash sent to the burn address]
     E --> G[Reporter receives bond plus 10% of the slash]
     D -->|Innocent| H[Bond sent to the burn address]
     D -->|Dismissed| I[Bond returned, no slash]
@@ -69,8 +69,8 @@ Restricted to `ROLE_SLASHING_ARBITRATOR`.
 1. The slash rate is read for the validator's current tier.
 2. `slashedAmount = (stakedAmount * slashBps) / 10000`.
 3. `NotareumValidatorStaking.slash` reduces the stake and transfers the slashed tokens to the slashing manager.
-4. The slashed tokens are forwarded to `burnAddress`.
-5. `reporterReward = (slashedAmount * REPORTER_REWARD_BPS) / 10000`, which is 10%.
+4. `reporterReward = (slashedAmount * REPORTER_REWARD_BPS) / 10000`, which is 10%.
+5. The rest, `slashedAmount - reporterReward`, is forwarded to `burnAddress`.
 6. The reporter receives `bondAmount + reporterReward`.
 
 | Tier | Slash rate |
@@ -80,7 +80,9 @@ Restricted to `ROLE_SLASHING_ARBITRATOR`.
 | `ENTERPRISE` | 50% (5000 bps) |
 | `INSTITUTIONAL` | 75% (7500 bps) |
 
-The whole slashed amount goes to the burn address in step 4. The reward in step 6 is therefore paid from the NOTA the slashing manager holds, and the contract caps the payout at its balance.
+The reward comes out of the slashed tokens. The other NOTA the contract holds is the bonds of open disputes, and a verdict moves no bond but its own.
+
+> **Fixed in the source, not yet on the testnets.** The deployed slashing managers burn the whole slash and pay the reward from the NOTA they hold, which can be the bonds of other disputes, up to their balance. No dispute had been filed on any testnet when this was found. The fix is an upgrade, and upgrades wait for the governance layer that will hold `ROLE_UPGRADER`.
 
 Slashing reaches only the validator's current stake. Tokens already in an unbonding request are not slashable.
 
@@ -180,7 +182,7 @@ struct ContentReport {
 | `BOND_BASIC` | 1,000 NOTA |
 | `BOND_ENHANCED` | 5,000 NOTA |
 | `BOND_INSTITUTIONAL` | 25,000 NOTA |
-| `REPORTER_REWARD_BPS` | 1000, which is 10% of the slashed amount |
+| `REPORTER_REWARD_BPS` | 1000, which is 10% of the slashed amount, paid out of it |
 | `nota` | The NOTA token. Set at initialization; no function changes it. |
 | `staking` | The `NotareumValidatorStaking` contract. Set at initialization; no function changes it. |
 | `burnAddress` | Where slashed tokens and forfeited bonds are sent. Set by `setBurnAddress`. |
