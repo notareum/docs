@@ -219,14 +219,14 @@ The specification adds a trailing `uint64 deadline` to `VerificationRequested`, 
 | `AlreadyVoted(uint256 requestId, address validator)` | The validator has already voted on this request. |
 | `RequestNotFound(uint256 requestId)` | The file has no open request. |
 | `RequestAlreadyResolved(uint256 requestId)` | The request has already been resolved. |
-| `ZeroAddress()` | A zero address was passed to the constructor or to `setFeeManager`. |
+| `ZeroAddress()` | A zero address was passed to `initialize` or to `setFeeManager`. |
 
 ## Configuration and access control
 
 ```solidity
-IERC20 public immutable nota;
-NotareumNotaRegistry public immutable registry;
-NotareumValidatorStaking public immutable staking;
+IERC20 public nota;                        // set at initialization
+NotareumNotaRegistry public registry;      // set at initialization
+NotareumValidatorStaking public staking;   // set at initialization
 address public feeManager;
 
 function setFeeManager(address newFeeManager) external restricted;
@@ -238,6 +238,7 @@ function unpause() external restricted;
 |---|---|
 | `setFeeManager`, `setRequestTimeout` | `ROLE_PROTOCOL_ADMIN` |
 | `pause`, `unpause` | `ROLE_PAUSER` |
+| `upgradeToAndCall` | `ROLE_UPGRADER`, with an execution delay of at least 7 days |
 
 `requestVerification` and `submitAttestation` are open to any account and are blocked while the contract is paused.
 

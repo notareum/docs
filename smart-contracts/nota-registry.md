@@ -139,7 +139,7 @@ Returns 0 if rules G10 through G13 all pass, otherwise the number of the first t
 | Fee | Charged | Value |
 |---|---|---|
 | `mintFee` | On every mint | 0 at deployment. `setMintFee` reverts above `MAX_MINT_FEE`, 10 NOTA. |
-| `aliasFee` | When a mint binds a new alias | Set in the constructor and by `setAliasFee`. No cap. |
+| `aliasFee` | When a mint binds a new alias | Set at initialization and by `setAliasFee`. No cap. |
 
 Both are paid in NOTA by `msg.sender` in one `transferFrom` to `feeCollector`, so the submitter must have approved the registry for the total. A mint that owes nothing makes no transfer. A submitter who cannot pay makes the token transfer revert, and with it the mint.
 
@@ -352,6 +352,7 @@ Configuration functions are not blocked by a pause. `mint`, `revoke`, `setStatus
 | `denyResource`, `denyIssuer` | `ROLE_SLASHING_ARBITRATOR` |
 | `setDenied`, `setIssuerDenied` | `ROLE_PROTOCOL_ADMIN` |
 | `pause`, `unpause` | `ROLE_PAUSER` |
+| `upgradeToAndCall` | `ROLE_UPGRADER`, with an execution delay of at least 7 days |
 
 `mint` and `revoke` are open to any account. `mint` is authorized by the issuer's signature and `revoke` by being the issuer.
 
@@ -417,9 +418,9 @@ event ContractUnpaused(address indexed by);
 
 | Name | Value or meaning |
 |---|---|
-| `MAX_MINT_FEE` | `10 * 10**18`. Hard cap on `mintFee`. A contract constant, not a governance parameter. |
+| `MAX_MINT_FEE` | `10 * 10**18`. Hard cap on `mintFee`. A contract constant, not a governance parameter: only an [upgrade](overview.md#upgrades) can change it. |
 | `FORMAT_MAX_METADATA_BYTES` | 32,768. `maxMetadataBytes` cannot exceed it. |
-| `nota` | The NOTA token fees are paid in. Immutable. |
+| `nota` | The NOTA token fees are paid in. Set at initialization; no function changes it. |
 | `mintFee`, `aliasFee` | Current fees, in NOTA with 18 decimals. |
 | `feeCollector` | Address that receives mint and alias fees. |
 | `conformanceGate` | The gate every mint must pass. |

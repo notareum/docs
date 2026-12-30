@@ -2,7 +2,7 @@
 
 `NotareumNOTAToken` is NOTA, the ERC-20 utility and governance token of the protocol. It pays mint, alias, and social verification fees, it is what validators stake and reporters post as bonds, and it is what holders lock for veNOTA voting power. The contract is OpenZeppelin's ERC-20 with the permit, votes, burnable, and pausable extensions, and with mint and burn functions that answer to the access manager.
 
-The token is carried over unchanged from v1.0 in protocol v1.1.
+The token's rules are carried over unchanged from v1.0 in protocol v1.1. The contract became upgradeable.
 
 ## Key properties
 
@@ -13,19 +13,26 @@ The token is carried over unchanged from v1.0 in protocol v1.1.
 | Decimals | 18 |
 | Initial supply | 1,000,000,000 NOTA (`INITIAL_SUPPLY`, `1e27` wei) |
 | Extensions | `ERC20Burnable`, `ERC20Pausable`, `ERC20Permit`, `ERC20Votes` |
+| Upgradeable | Yes, through a UUPS proxy |
 | Access control | `AccessManaged`, through `NotareumAccessManager` |
 
 ```solidity
 contract NotareumNOTAToken is
-    ERC20, ERC20Burnable, ERC20Pausable, ERC20Permit, ERC20Votes, AccessManaged
+    ERC20Upgradeable,
+    ERC20BurnableUpgradeable,
+    ERC20PausableUpgradeable,
+    ERC20PermitUpgradeable,
+    ERC20VotesUpgradeable,
+    AccessManagedUpgradeable,
+    UUPSUpgradeable
 {
     uint256 public constant INITIAL_SUPPLY = 1_000_000_000 * 10 ** 18;
 
-    constructor(address initialAuthority);
+    function initialize(address initialAuthority, address initialHolder) external initializer;
 }
 ```
 
-The constructor mints the whole initial supply to the deployer. The contract is not upgradeable.
+`initialize` runs once, when the proxy is created, and mints the whole initial supply to `initialHolder`. The deployment script passes the deployer. The contract is [upgradeable](overview.md#upgrades), and an upgrade keeps every balance, allowance, and vote.
 
 `INITIAL_SUPPLY` is the amount minted at deployment. It is not a cap: the contract does not limit total supply, and the restricted `mint` function can create more.
 
@@ -96,6 +103,7 @@ function unpause() external restricted;
 | `mint(address,uint256)` | `ROLE_OPERATOR` | Mints `amount` to `to`. Reverts with `ZeroAddress` for the zero address. Emits `Minted`. |
 | `burn(address,uint256)` | `ROLE_OPERATOR` | Burns `amount` from `from` without an allowance. Reverts with `InsufficientBalance` if the account holds less. Emits `Burned`. |
 | `pause`, `unpause` | `ROLE_PAUSER` | While paused, every transfer, mint, and burn reverts. |
+| `upgradeToAndCall(address,bytes)` | `ROLE_UPGRADER` | Replaces the implementation behind the proxy. See [Upgrades](overview.md#upgrades). |
 
 The restricted `burn(address,uint256)` is an overload of the holder's `burn(uint256)`. Libraries that resolve functions by name need the full signature to tell them apart.
 

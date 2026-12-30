@@ -179,7 +179,7 @@ event ContractUnpaused(address indexed by);
 | Error | Raised when |
 |---|---|
 | `ZeroAmount()` | `stake` or `requestUnstake` with an amount of zero. |
-| `ZeroAddress()` | The constructor was given a zero token address. |
+| `ZeroAddress()` | `initialize` was given a zero token address. |
 | `BelowMinimumStake(uint256 provided, uint256 minimum)` | `stake` would leave the total below `BASIC_MIN`. |
 | `NotAValidator(address validator)` | The account has no stake. |
 | `InsufficientStake(uint256 requested, uint256 available)` | `requestUnstake` for more than is staked. |
@@ -195,6 +195,7 @@ The contract also declares `NothingToUnstake()`, `UnbondingNotComplete(uint256 r
 | `slash` | `ROLE_SLASHING_ARBITRATOR` |
 | `accrueRewards`, `recordVerification` | `ROLE_OPERATOR` |
 | `pause`, `unpause` | `ROLE_PAUSER` |
+| `upgradeToAndCall` | `ROLE_UPGRADER`, with an execution delay of at least 7 days |
 
 `stake`, `requestUnstake`, `completeUnstake`, and `claimRewards` are open to any account and are blocked while the contract is paused.
 

@@ -181,8 +181,8 @@ struct ContentReport {
 | `BOND_ENHANCED` | 5,000 NOTA |
 | `BOND_INSTITUTIONAL` | 25,000 NOTA |
 | `REPORTER_REWARD_BPS` | 1000, which is 10% of the slashed amount |
-| `nota` | The NOTA token. Immutable. |
-| `staking` | The `NotareumValidatorStaking` contract. Immutable. |
+| `nota` | The NOTA token. Set at initialization; no function changes it. |
+| `staking` | The `NotareumValidatorStaking` contract. Set at initialization; no function changes it. |
 | `burnAddress` | Where slashed tokens and forfeited bonds are sent. Set by `setBurnAddress`. |
 
 ## Access control
@@ -193,6 +193,7 @@ struct ContentReport {
 | `resolveReport`, `dismissReport` | `ROLE_SLASHING_ARBITRATOR` |
 | `setBurnAddress` | `ROLE_PROTOCOL_ADMIN` |
 | `pause`, `unpause` | `ROLE_PAUSER` |
+| `upgradeToAndCall` | `ROLE_UPGRADER`, with an execution delay of at least 7 days |
 | `reportValidator`, `reportNota`, `respondToReport` | Any account |
 
 The slashing manager itself must hold `ROLE_SLASHING_ARBITRATOR`, because `NotareumValidatorStaking.slash` is restricted to that role. Without it a guilty verdict reverts. The deployment script does not grant it. See [AccessManager](access-manager.md).
@@ -232,7 +233,7 @@ event ContractUnpaused(address indexed by);
 | `InvalidEvidence()` | `evidence` is empty. |
 | `DisputeNotFound(uint256 disputeId)` | No dispute has this ID. |
 | `DisputeAlreadyResolved(uint256 disputeId)` | The dispute is no longer `OPEN`. |
-| `ZeroAddress()` | A zero address was passed to the constructor or to `setBurnAddress`. |
+| `ZeroAddress()` | A zero address was passed to `initialize` or to `setBurnAddress`. |
 
 ## SDK usage
 

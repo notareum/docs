@@ -133,7 +133,7 @@ The standard ERC-721 `Transfer`, `Approval`, and `ApprovalForAll` events are emi
 | Error | Raised when |
 |---|---|
 | `ZeroAmount()` | `createLock` or `increaseLockAmount` with an amount of zero. |
-| `ZeroAddress()` | The constructor was given a zero token address. |
+| `ZeroAddress()` | `initialize` was given a zero token address. |
 | `DurationTooShort(uint256 provided, uint256 minimum)` | A duration below `MIN_DURATION`. |
 | `DurationTooLong(uint256 provided, uint256 maximum)` | A duration above `MAX_DURATION`. |
 | `NotLockOwner(uint256 tokenId, address caller)` | The caller does not own the lock token. |
@@ -146,6 +146,7 @@ The standard ERC-721 `Transfer`, `Approval`, and `ApprovalForAll` events are emi
 | Function | Role |
 |---|---|
 | `pause`, `unpause` | `ROLE_PAUSER` |
+| `upgradeToAndCall` | `ROLE_UPGRADER`, with an execution delay of at least 7 days |
 
 Every other function is open. While the contract is paused, `createLock`, `increaseLockAmount`, `extendLock`, and `withdraw` revert. That includes withdrawals of expired locks.
 

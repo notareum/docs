@@ -113,14 +113,14 @@ The whitepaper suggests raising the burn rate as the network matures: 10% in yea
 
 | Name | Meaning |
 |---|---|
-| `nota` | The NOTA token. Immutable. |
+| `nota` | The NOTA token. Set at initialization; no function changes it. |
 | `burnAddress` | Where the burned share is sent. |
 | `treasury` | Where the treasury share is sent. |
 | `burnRate`, `treasuryRate` | Current rates in basis points. |
 | `pendingFees` | Fees collected and not yet distributed. |
 | `feesCollectedByType(FeeType)` | Running total collected per fee type. |
 
-The constructor takes the token, the burn address, the treasury, and the access manager, and reverts with `ZeroAddress` if any of the first three is zero.
+`initialize` runs once, when the proxy is created. It takes the token, the burn address, the treasury, and the access manager, and reverts with `ZeroAddress` if any of the first three is zero.
 
 ## Access control
 
@@ -129,6 +129,7 @@ The constructor takes the token, the burn address, the treasury, and the access 
 | `collectFee`, `distributeFees` | `ROLE_OPERATOR` |
 | `setBurnRate`, `setTreasuryRate`, `setTreasury`, `setBurnAddress` | `ROLE_PROTOCOL_ADMIN` |
 | `pause`, `unpause` | `ROLE_PAUSER` |
+| `upgradeToAndCall` | `ROLE_UPGRADER`, with an execution delay of at least 7 days |
 | `claimReward` | Any account |
 
 `collectFee` and `distributeFees` both carry the `restricted` modifier, so a caller without `ROLE_OPERATOR` is refused with `AccessManagedUnauthorized`. An operator account has to call `distributeFees`; nothing in the protocol calls it automatically.
@@ -153,7 +154,7 @@ event ContractUnpaused(address indexed by);
 
 | Error | Raised when |
 |---|---|
-| `ZeroAddress()` | A zero address was passed to the constructor, `setTreasury`, or `setBurnAddress`, or appears in the list given to `distributeFees`. |
+| `ZeroAddress()` | A zero address was passed to `initialize`, `setTreasury`, or `setBurnAddress`, or appears in the list given to `distributeFees`. |
 | `ZeroAmount()` | `collectFee` with an amount of zero. |
 | `RateExceedsMax(uint256 rate, uint256 max)` | A burn or treasury rate above 5000 bps. |
 | `CombinedRateExceedsBps(uint256 combined)` | The two rates together would exceed 10,000 bps. |
