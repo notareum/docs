@@ -32,7 +32,7 @@ flowchart TB
 
 **Validator staking**: validators lock NOTA to earn the right to attest. Stake determines tier, which determines daily verification capacity and share of fees. See [Staking and Tiers](../protocol/staking-and-tiers.md).
 
-**Dispute bonds**: reporting a validator for a false verification requires posting a NOTA bond. A successful dispute returns the bond with a reward; a failed one forfeits it. Challenging a minted file with a content report requires a bond of 1,000 NOTA; content reports are specified in protocol v1.1 (draft) and not yet implemented in the reference contracts. See [Dispute Resolution](../protocol/dispute-resolution.md).
+**Dispute bonds**: reporting a validator for a false verification requires posting a NOTA bond. A successful dispute returns the bond with a reward; a failed one forfeits it. Challenging a minted file with a content report requires a bond of 1,000 NOTA; content reports are specified in protocol v1.1 and not yet implemented in the reference contracts. See [Dispute Resolution](../protocol/dispute-resolution.md).
 
 **Governance**: NOTA holders can lock tokens into veNOTA for voting power. Longer locks grant more voting influence. See [veNOTA](venota.md) and [Governance](../protocol/governance.md).
 
