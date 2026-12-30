@@ -6,44 +6,64 @@ The v1.1 contracts are deployed on four public testnets. There is no mainnet dep
 
 ## Testnet deployments
 
-| Network | Chain ID | Deployed from block | Addresses |
+| Network | Chain ID | Deployed from block | Upgradeable |
 |---|---|---|---|
-| Ethereum Sepolia | 11155111 | 12344625 | [Ethereum Sepolia](#ethereum-sepolia) |
-| Polygon Amoy | 80002 | 55546548 | [Shared set](#polygon-amoy-bnb-testnet-and-base-sepolia) |
-| BNB Smart Chain Testnet | 97 | 148670718 | [Shared set](#polygon-amoy-bnb-testnet-and-base-sepolia) |
-| Base Sepolia | 84532 | 72193467 | [Shared set](#polygon-amoy-bnb-testnet-and-base-sepolia) |
+| [Ethereum Sepolia](#ethereum-sepolia) | 11155111 | 12441891 | Yes |
+| [BNB Smart Chain Testnet](#bnb-testnet-and-base-sepolia) | 97 | 151461993 | Yes |
+| [Base Sepolia](#bnb-testnet-and-base-sepolia) | 84532 | 78488636 | Yes |
+| [Polygon Amoy](#polygon-amoy) | 80002 | 55546548 | No |
 
 The sources are verified on each block explorer. The same addresses are kept as JSON in the [contracts repository](https://github.com/notareum/contracts/tree/main/deployments).
+
+> **Changed on 2026-12-30.** The contracts on Ethereum Sepolia, BNB testnet, and Base Sepolia were replaced by upgradeable ones at new addresses. If you pinned the earlier addresses, update them. Files, stakes, and balances on the earlier contracts were not carried over. Polygon Amoy still runs the earlier deployment for now.
+
+An upgradeable contract is listed by the address of its proxy, which is the address to use. The explorer page of a proxy links to the implementation it runs. See [Upgrades](../smart-contracts/overview.md#upgrades).
 
 ### Ethereum Sepolia
 
 | Contract | Address |
 |---|---|
-| `NotareumAccessManager` | [`0x75A8431b6C1371A1388d82B2B55Cb454689615d4`](https://sepolia.etherscan.io/address/0x75A8431b6C1371A1388d82B2B55Cb454689615d4#code) |
-| `NotareumNOTAToken` | [`0x1c8b99e850Ecf2dCEe1895D98eBC4f8f9fa51010`](https://sepolia.etherscan.io/address/0x1c8b99e850Ecf2dCEe1895D98eBC4f8f9fa51010#code) |
-| `NotareumVeNOTA` | [`0xb8F446e4C6a2ac9dCae42dc9F87C73d6868b540f`](https://sepolia.etherscan.io/address/0xb8F446e4C6a2ac9dCae42dc9F87C73d6868b540f#code) |
-| `NotareumValidatorStaking` | [`0xF8b94cb73dB1Ce15DFaC3Af055cC109d16c43ab1`](https://sepolia.etherscan.io/address/0xF8b94cb73dB1Ce15DFaC3Af055cC109d16c43ab1#code) |
-| `NotareumNotaRegistry` | [`0xD3246f4524E97224ddEe101Cf17869515EB65B08`](https://sepolia.etherscan.io/address/0xD3246f4524E97224ddEe101Cf17869515EB65B08#code) |
-| `NotareumConformanceGate` | [`0x36de4dc39e42ebe4A8FF2b66a453C9D6A8e87B84`](https://sepolia.etherscan.io/address/0x36de4dc39e42ebe4A8FF2b66a453C9D6A8e87B84#code) |
-| `NotareumFeeManager` | [`0xF9E1bA65374Bf1190BAd900bc98AD7D10cc1A08A`](https://sepolia.etherscan.io/address/0xF9E1bA65374Bf1190BAd900bc98AD7D10cc1A08A#code) |
-| `NotareumSlashingManager` | [`0xD887c7f4eC6493cE7a828676A06e0BD011AD7Bad`](https://sepolia.etherscan.io/address/0xD887c7f4eC6493cE7a828676A06e0BD011AD7Bad#code) |
-| `NotareumVerificationEngine` | [`0x270EA2Da0dF1f63bEe78c3bED4921Ad5cf149978`](https://sepolia.etherscan.io/address/0x270EA2Da0dF1f63bEe78c3bED4921Ad5cf149978#code) |
+| `NotareumAccessManager` | [`0x432aD3CE16Fc6058e6fA6C730f40e7bBa0336959`](https://sepolia.etherscan.io/address/0x432aD3CE16Fc6058e6fA6C730f40e7bBa0336959#code) |
+| `NotareumNOTAToken` | [`0xb20b635fA6ffb22524AA2c741b75Ff036f49E3D4`](https://sepolia.etherscan.io/address/0xb20b635fA6ffb22524AA2c741b75Ff036f49E3D4#code) |
+| `NotareumVeNOTA` | [`0x467a6C975DA7bf8EFedA119e4BD36Cdc2257602B`](https://sepolia.etherscan.io/address/0x467a6C975DA7bf8EFedA119e4BD36Cdc2257602B#code) |
+| `NotareumValidatorStaking` | [`0xdC3096A4ff8bb3D54391E4c098E2bD80F7837E8D`](https://sepolia.etherscan.io/address/0xdC3096A4ff8bb3D54391E4c098E2bD80F7837E8D#code) |
+| `NotareumNotaRegistry` | [`0x958E9052b50C1b3a70AbFACEd6f58D806B63BEBE`](https://sepolia.etherscan.io/address/0x958E9052b50C1b3a70AbFACEd6f58D806B63BEBE#code) |
+| `NotareumConformanceGate` | [`0xe1cD8f2d4257Ddba52bD733A3fC60aDa448ECe95`](https://sepolia.etherscan.io/address/0xe1cD8f2d4257Ddba52bD733A3fC60aDa448ECe95#code) |
+| `NotareumFeeManager` | [`0x10a59BA9Bd853d253743655D20D38A365fd80D06`](https://sepolia.etherscan.io/address/0x10a59BA9Bd853d253743655D20D38A365fd80D06#code) |
+| `NotareumSlashingManager` | [`0xdE83f3943E80318144EEEF9bc510C6d9b3E82261`](https://sepolia.etherscan.io/address/0xdE83f3943E80318144EEEF9bc510C6d9b3E82261#code) |
+| `NotareumVerificationEngine` | [`0xfF4d06aeA585187c230796A3924Ce4e335F3FD30`](https://sepolia.etherscan.io/address/0xfF4d06aeA585187c230796A3924Ce4e335F3FD30#code) |
 
-### Polygon Amoy, BNB Testnet, and Base Sepolia
+### BNB Testnet and Base Sepolia
 
-These three networks share one set of addresses. They are still separate deployments: the chain ID is part of a file's identity, so a file minted on one is not a file of the others.
+These two networks share one set of addresses. They are still separate deployments: the chain ID is part of a file's identity, so a file minted on one is not a file of the other.
 
 | Contract | Address | Explorers |
 |---|---|---|
-| `NotareumAccessManager` | `0x9A51579F2D7A43Ec76037635B9500F1690aa1De1` | [Amoy](https://amoy.polygonscan.com/address/0x9A51579F2D7A43Ec76037635B9500F1690aa1De1#code), [BNB](https://testnet.bscscan.com/address/0x9A51579F2D7A43Ec76037635B9500F1690aa1De1#code), [Base](https://sepolia.basescan.org/address/0x9A51579F2D7A43Ec76037635B9500F1690aa1De1#code) |
-| `NotareumNOTAToken` | `0x8e97fb4A4F789E5dDf90C55d7bd2251BF77bBdDE` | [Amoy](https://amoy.polygonscan.com/address/0x8e97fb4A4F789E5dDf90C55d7bd2251BF77bBdDE#code), [BNB](https://testnet.bscscan.com/address/0x8e97fb4A4F789E5dDf90C55d7bd2251BF77bBdDE#code), [Base](https://sepolia.basescan.org/address/0x8e97fb4A4F789E5dDf90C55d7bd2251BF77bBdDE#code) |
-| `NotareumVeNOTA` | `0x7D46a0b09b93c45f722997cea2c37A9cd6B63707` | [Amoy](https://amoy.polygonscan.com/address/0x7D46a0b09b93c45f722997cea2c37A9cd6B63707#code), [BNB](https://testnet.bscscan.com/address/0x7D46a0b09b93c45f722997cea2c37A9cd6B63707#code), [Base](https://sepolia.basescan.org/address/0x7D46a0b09b93c45f722997cea2c37A9cd6B63707#code) |
-| `NotareumValidatorStaking` | `0x0F7dc15E004b434bD5BDDF48782FeA483754047A` | [Amoy](https://amoy.polygonscan.com/address/0x0F7dc15E004b434bD5BDDF48782FeA483754047A#code), [BNB](https://testnet.bscscan.com/address/0x0F7dc15E004b434bD5BDDF48782FeA483754047A#code), [Base](https://sepolia.basescan.org/address/0x0F7dc15E004b434bD5BDDF48782FeA483754047A#code) |
-| `NotareumNotaRegistry` | `0x92580851818Bd4CcAc7D622902c1e797b899Ce38` | [Amoy](https://amoy.polygonscan.com/address/0x92580851818Bd4CcAc7D622902c1e797b899Ce38#code), [BNB](https://testnet.bscscan.com/address/0x92580851818Bd4CcAc7D622902c1e797b899Ce38#code), [Base](https://sepolia.basescan.org/address/0x92580851818Bd4CcAc7D622902c1e797b899Ce38#code) |
-| `NotareumConformanceGate` | `0xF716e410cCbD2eFd7b84b90894624cf778028db5` | [Amoy](https://amoy.polygonscan.com/address/0xF716e410cCbD2eFd7b84b90894624cf778028db5#code), [BNB](https://testnet.bscscan.com/address/0xF716e410cCbD2eFd7b84b90894624cf778028db5#code), [Base](https://sepolia.basescan.org/address/0xF716e410cCbD2eFd7b84b90894624cf778028db5#code) |
-| `NotareumFeeManager` | `0xC234D4E38A42efeF680ED5557E7Ee9FB8F1a52d5` | [Amoy](https://amoy.polygonscan.com/address/0xC234D4E38A42efeF680ED5557E7Ee9FB8F1a52d5#code), [BNB](https://testnet.bscscan.com/address/0xC234D4E38A42efeF680ED5557E7Ee9FB8F1a52d5#code), [Base](https://sepolia.basescan.org/address/0xC234D4E38A42efeF680ED5557E7Ee9FB8F1a52d5#code) |
-| `NotareumSlashingManager` | `0x41B970D04260024065A70Ab50B974EAF57079241` | [Amoy](https://amoy.polygonscan.com/address/0x41B970D04260024065A70Ab50B974EAF57079241#code), [BNB](https://testnet.bscscan.com/address/0x41B970D04260024065A70Ab50B974EAF57079241#code), [Base](https://sepolia.basescan.org/address/0x41B970D04260024065A70Ab50B974EAF57079241#code) |
-| `NotareumVerificationEngine` | `0x0beCA40cb0fB42eF547ffc38aE2AF506AB65DEF8` | [Amoy](https://amoy.polygonscan.com/address/0x0beCA40cb0fB42eF547ffc38aE2AF506AB65DEF8#code), [BNB](https://testnet.bscscan.com/address/0x0beCA40cb0fB42eF547ffc38aE2AF506AB65DEF8#code), [Base](https://sepolia.basescan.org/address/0x0beCA40cb0fB42eF547ffc38aE2AF506AB65DEF8#code) |
+| `NotareumAccessManager` | `0x6F04c6f7671cb0f1Ae0EE363deaA65eC12f08b13` | [BNB](https://testnet.bscscan.com/address/0x6F04c6f7671cb0f1Ae0EE363deaA65eC12f08b13#code), [Base](https://sepolia.basescan.org/address/0x6F04c6f7671cb0f1Ae0EE363deaA65eC12f08b13#code) |
+| `NotareumNOTAToken` | `0xE45cd178eA93E342eEBE146e0233E777c6369479` | [BNB](https://testnet.bscscan.com/address/0xE45cd178eA93E342eEBE146e0233E777c6369479#code), [Base](https://sepolia.basescan.org/address/0xE45cd178eA93E342eEBE146e0233E777c6369479#code) |
+| `NotareumVeNOTA` | `0xb5AE56893aA630a0fC9AD96944620775915C598E` | [BNB](https://testnet.bscscan.com/address/0xb5AE56893aA630a0fC9AD96944620775915C598E#code), [Base](https://sepolia.basescan.org/address/0xb5AE56893aA630a0fC9AD96944620775915C598E#code) |
+| `NotareumValidatorStaking` | `0xb979dD8b3e9635d3FC10dcE05C3C824833FDE7B3` | [BNB](https://testnet.bscscan.com/address/0xb979dD8b3e9635d3FC10dcE05C3C824833FDE7B3#code), [Base](https://sepolia.basescan.org/address/0xb979dD8b3e9635d3FC10dcE05C3C824833FDE7B3#code) |
+| `NotareumNotaRegistry` | `0x5075990fFb6b59286138286EA60db06Bcc0c6156` | [BNB](https://testnet.bscscan.com/address/0x5075990fFb6b59286138286EA60db06Bcc0c6156#code), [Base](https://sepolia.basescan.org/address/0x5075990fFb6b59286138286EA60db06Bcc0c6156#code) |
+| `NotareumConformanceGate` | `0xf21Ae21B8a5A6F48C27c8367740BbbA503fAC0C0` | [BNB](https://testnet.bscscan.com/address/0xf21Ae21B8a5A6F48C27c8367740BbbA503fAC0C0#code), [Base](https://sepolia.basescan.org/address/0xf21Ae21B8a5A6F48C27c8367740BbbA503fAC0C0#code) |
+| `NotareumFeeManager` | `0xf383E5fc7E1083EDf7efd9c5FBD6EC901E9974b6` | [BNB](https://testnet.bscscan.com/address/0xf383E5fc7E1083EDf7efd9c5FBD6EC901E9974b6#code), [Base](https://sepolia.basescan.org/address/0xf383E5fc7E1083EDf7efd9c5FBD6EC901E9974b6#code) |
+| `NotareumSlashingManager` | `0xb5804E99e066B87782A0575cA401CCEB95b4B062` | [BNB](https://testnet.bscscan.com/address/0xb5804E99e066B87782A0575cA401CCEB95b4B062#code), [Base](https://sepolia.basescan.org/address/0xb5804E99e066B87782A0575cA401CCEB95b4B062#code) |
+| `NotareumVerificationEngine` | `0x1Ab7a90a8Bb683A47dB39a5C27121c94566743d0` | [BNB](https://testnet.bscscan.com/address/0x1Ab7a90a8Bb683A47dB39a5C27121c94566743d0#code), [Base](https://sepolia.basescan.org/address/0x1Ab7a90a8Bb683A47dB39a5C27121c94566743d0#code) |
+
+### Polygon Amoy
+
+This is the deployment of 2026-12-15. It follows the same protocol rules, and its contracts are not upgradeable.
+
+| Contract | Address |
+|---|---|
+| `NotareumAccessManager` | [`0x9A51579F2D7A43Ec76037635B9500F1690aa1De1`](https://amoy.polygonscan.com/address/0x9A51579F2D7A43Ec76037635B9500F1690aa1De1#code) |
+| `NotareumNOTAToken` | [`0x8e97fb4A4F789E5dDf90C55d7bd2251BF77bBdDE`](https://amoy.polygonscan.com/address/0x8e97fb4A4F789E5dDf90C55d7bd2251BF77bBdDE#code) |
+| `NotareumVeNOTA` | [`0x7D46a0b09b93c45f722997cea2c37A9cd6B63707`](https://amoy.polygonscan.com/address/0x7D46a0b09b93c45f722997cea2c37A9cd6B63707#code) |
+| `NotareumValidatorStaking` | [`0x0F7dc15E004b434bD5BDDF48782FeA483754047A`](https://amoy.polygonscan.com/address/0x0F7dc15E004b434bD5BDDF48782FeA483754047A#code) |
+| `NotareumNotaRegistry` | [`0x92580851818Bd4CcAc7D622902c1e797b899Ce38`](https://amoy.polygonscan.com/address/0x92580851818Bd4CcAc7D622902c1e797b899Ce38#code) |
+| `NotareumConformanceGate` | [`0xF716e410cCbD2eFd7b84b90894624cf778028db5`](https://amoy.polygonscan.com/address/0xF716e410cCbD2eFd7b84b90894624cf778028db5#code) |
+| `NotareumFeeManager` | [`0xC234D4E38A42efeF680ED5557E7Ee9FB8F1a52d5`](https://amoy.polygonscan.com/address/0xC234D4E38A42efeF680ED5557E7Ee9FB8F1a52d5#code) |
+| `NotareumSlashingManager` | [`0x41B970D04260024065A70Ab50B974EAF57079241`](https://amoy.polygonscan.com/address/0x41B970D04260024065A70Ab50B974EAF57079241#code) |
+| `NotareumVerificationEngine` | [`0x0beCA40cb0fB42eF547ffc38aE2AF506AB65DEF8`](https://amoy.polygonscan.com/address/0x0beCA40cb0fB42eF547ffc38aE2AF506AB65DEF8#code) |
 
 ### What to expect on a testnet
 
@@ -129,7 +149,7 @@ npx hardhat run scripts/deploy-all.ts --network localhost
 
 The script deploys all nine contracts in dependency order and prints every address in a summary when it finishes. Copy them from that output. The addresses belong to your local node only.
 
-Two things the script leaves undone, both of which matter before the deployment does anything useful:
+The script prints the proxy's address for each upgradeable contract. It leaves two things undone, both of which matter before the deployment does anything useful:
 
 - **It grants no roles.** Until the VerificationEngine holds `ROLE_OPERATOR`, `requestVerification` reverts. The SlashingManager needs `ROLE_SLASHING_ARBITRATOR` before a guilty verdict can slash a stake. Grant them from the Hardhat console:
 
@@ -157,14 +177,14 @@ const provider = new ethers.JsonRpcProvider("https://ethereum-sepolia-rpc.public
 const ntm = Notareum({
   provider,
   contracts: {
-    accessManager:      "0x75A8431b6C1371A1388d82B2B55Cb454689615d4",
-    notaToken:          "0x1c8b99e850Ecf2dCEe1895D98eBC4f8f9fa51010",
-    veNota:             "0xb8F446e4C6a2ac9dCae42dc9F87C73d6868b540f",
-    validatorStaking:   "0xF8b94cb73dB1Ce15DFaC3Af055cC109d16c43ab1",
-    notaRegistry:       "0xD3246f4524E97224ddEe101Cf17869515EB65B08",
-    verificationEngine: "0x270EA2Da0dF1f63bEe78c3bED4921Ad5cf149978",
-    slashingManager:    "0xD887c7f4eC6493cE7a828676A06e0BD011AD7Bad",
-    feeManager:         "0xF9E1bA65374Bf1190BAd900bc98AD7D10cc1A08A",
+    accessManager:      "0x432aD3CE16Fc6058e6fA6C730f40e7bBa0336959",
+    notaToken:          "0xb20b635fA6ffb22524AA2c741b75Ff036f49E3D4",
+    veNota:             "0x467a6C975DA7bf8EFedA119e4BD36Cdc2257602B",
+    validatorStaking:   "0xdC3096A4ff8bb3D54391E4c098E2bD80F7837E8D",
+    notaRegistry:       "0x958E9052b50C1b3a70AbFACEd6f58D806B63BEBE",
+    verificationEngine: "0xfF4d06aeA585187c230796A3924Ce4e335F3FD30",
+    slashingManager:    "0xdE83f3943E80318144EEEF9bc510C6d9b3E82261",
+    feeManager:         "0x10a59BA9Bd853d253743655D20D38A365fd80D06",
     // conformanceGate is optional: the registry names its current gate.
   },
 });
@@ -180,7 +200,7 @@ The Python and Rust SDKs implement protocol v1.0 and cannot be pointed at a v1.1
 
 ## If a registry is ever migrated
 
-The contracts are not upgradeable. A `notaId` is bound to the registry's address, so moving the registry to a new address changes the identity of every file. The specification requires any registry migration to carry forward a mapping from old to new `notaId` and to be treated as a major protocol version.
+An [upgrade](../smart-contracts/overview.md#upgrades) keeps the registry's address, so it does not change any `notaId`. Moving the registry to a new address does: a `notaId` is bound to that address, so every file gets a new identity. The specification requires any registry migration to carry forward a mapping from old to new `notaId` and to be treated as a major protocol version.
 
 ## Related pages
 
