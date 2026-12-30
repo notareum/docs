@@ -25,6 +25,7 @@ uint64 public constant ROLE_SLASHING_ARBITRATOR = 3;
 uint64 public constant ROLE_TREASURY            = 4;
 uint64 public constant ROLE_PAUSER              = 5;
 uint64 public constant ROLE_OPERATOR            = 6;
+uint64 public constant ROLE_UPGRADER            = 8;
 ```
 
 | ID | Role | Purpose |
@@ -37,8 +38,9 @@ uint64 public constant ROLE_OPERATOR            = 6;
 | 5 | `ROLE_PAUSER` | Pauses and unpauses any contract. |
 | 6 | `ROLE_OPERATOR` | Calls between protocol contracts: changing a file's status, recording attestations, accruing rewards, collecting and distributing fees, and minting and burning NOTA. |
 | 7 | `ROLE_GATE_ADMIN` | Replaces the Conformance Gate, and nothing else. Granted only with an execution delay of at least 7 days. |
+| 8 | `ROLE_UPGRADER` | Upgrades the protocol contracts, and nothing else. Granted only with an execution delay of at least 7 days. |
 
-> **Specified, not yet implemented.** `ROLE_GATE_ADMIN` is not defined in the contract. Roles 0 through 6 are. See [Replacing the Conformance Gate](#replacing-the-conformance-gate).
+> **Specified, not yet implemented.** `ROLE_GATE_ADMIN` is not defined in the contract. Roles 0 through 6 and role 8 are. See [Replacing the Conformance Gate](#replacing-the-conformance-gate).
 
 `ROLE_OPERATOR` is broad. It is meant for contracts, not people: the verification engine needs it to update the registry, but the same role also permits minting NOTA. An account granted `ROLE_OPERATOR` can call every function listed against that role below.
 
@@ -46,6 +48,7 @@ uint64 public constant ROLE_OPERATOR            = 6;
 
 | Contract | Functions | Role |
 |---|---|---|
+| Every upgradeable contract | `upgradeToAndCall` | `ROLE_UPGRADER`, with a 7-day execution delay |
 | NOTA Token | `mint(address,uint256)`, `burn(address,uint256)` | `ROLE_OPERATOR` |
 | NOTA Token | `pause`, `unpause` | `ROLE_PAUSER` |
 | veNOTA | `pause`, `unpause` | `ROLE_PAUSER` |
@@ -87,7 +90,7 @@ function configureAllPermissions(
 ) external onlyAuthorized;
 ```
 
-`configureAllPermissions` writes the whole mapping in one transaction and emits `PermissionsConfigured`. The deployment script calls it as its last step. There is also one function per contract, for reconfiguring a single target after a redeployment:
+`configureAllPermissions` writes the whole mapping in one transaction and emits `PermissionsConfigured`. The deployment script calls it as its last step. There is also one function per contract, for configuring a single target, such as one that was deployed again:
 
 ```solidity
 function configureNOTATokenPermissions(address target) external onlyAuthorized;
@@ -127,10 +130,11 @@ The people who resolve disputes also need `ROLE_SLASHING_ARBITRATOR`, someone ne
 
 An `AccessManager` role grant can carry an execution delay. A member with a delay cannot call a restricted function directly. They schedule the call, it is public for the length of the delay, and they execute it afterwards. Anyone watching the chain sees a change coming before it takes effect.
 
-The specification asks for delays in two places:
+The specification asks for delays in three places:
 
 - Changes made by `ROLE_PROTOCOL_ADMIN` should sit behind a timelock of at least 48 hours.
 - Gate replacement must wait at least 7 days.
+- Contract upgrades must wait at least 7 days, and never less than gate replacement.
 
 Pausing is deliberately immediate. `ROLE_PAUSER` acts at once.
 
@@ -150,6 +154,27 @@ A delay belongs to a role grant, not to a function. Putting a week's delay on `R
 `ROLE_ADMIN` can reassign any function to another role, so this guarantee is only as strong as the delay on `ROLE_ADMIN`. Before mainnet, `ROLE_ADMIN` must itself be held behind an execution delay of at least 7 days. If a gate defect is being exploited, the registry is paused while the corrected gate waits out its delay.
 
 > **Specified, not yet implemented.** There is no `ROLE_GATE_ADMIN` in the contract, `setConformanceGate` answers to `ROLE_PROTOCOL_ADMIN`, and no delay is configured.
+
+### Upgrading contracts
+
+Seven of the nine contracts are [upgradeable](overview.md#upgrades). An upgrade of the registry could install a different gate or drop the rules the registry enforces itself, so the delay on gate replacement means nothing unless upgrades wait at least as long. The specification therefore requires:
+
+- `upgradeToAndCall` is the only function assigned to `ROLE_UPGRADER`.
+- Every grant of `ROLE_UPGRADER` carries an execution delay of at least 7 days (`UPGRADE_DELAY`), and so does the role's grant delay.
+- The new implementation's source is published and verified before the upgrade is scheduled.
+- An upgrade of the registry preserves every file record and its `notaId`.
+
+```js
+await am.grantRole(8, "<multisig address>", 7 * 24 * 60 * 60); // ROLE_UPGRADER, 7-day delay
+```
+
+`ROLE_ADMIN` can grant the role without a delay, so here too the guarantee is only as strong as the delay on `ROLE_ADMIN`.
+
+The delay gives notice, and not always an exit. A stake takes 14 days to unbond and a veNOTA lock can run for four years, so a participant who objects to an upgrade cannot always withdraw before a 7-day delay ends.
+
+The contract defines `ROLE_UPGRADER` and maps `upgradeToAndCall` to it. It does not enforce a minimum delay, and the deployment script grants the role to no one.
+
+The access manager itself is not upgradeable. To replace it, an admin moves each contract to a new manager with `updateAuthority`.
 
 ## Progressive decentralization
 
