@@ -68,7 +68,7 @@ const ntm = Notareum({
   contracts, // the addresses of the deployment you pin, as in the Quick Start
   trustedRegistries: [
     // Other deployments you accept files from, if any.
-    { chainId: 84532, address: "0x92580851818Bd4CcAc7D622902c1e797b899Ce38" }, // Base Sepolia
+    { chainId: 84532, address: "0x5075990fFb6b59286138286EA60db06Bcc0c6156" }, // Base Sepolia
   ],
 });
 ```
