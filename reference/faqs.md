@@ -175,13 +175,19 @@ Yes. Call `requestUnstake(amount)`, wait the 14-day unbonding period, then call 
 
 Privileged functions are restricted to named roles in `NotareumAccessManager`. `ROLE_PROTOCOL_ADMIN` sets fees, limits, resource types, and the burn and treasury rates; `ROLE_SLASHING_ARBITRATOR` resolves disputes; `ROLE_PAUSER` can pause contracts. In the first phase of the roadmap these roles are held by a foundation multisig; later phases put parameter changes behind veNOTA votes.
 
-Some values cannot be changed by any role because they are contract constants: the quorums, thresholds, and fees of the three verification levels, and the 10 NOTA cap on the mint fee.
+Some values are contract constants that no function sets: the quorums, thresholds, and fees of the three verification levels, and the 10 NOTA cap on the mint fee. Changing one takes a contract upgrade.
 
 Replacing the Conformance Gate changes what content can exist, so the specification gives it a role of its own, `ROLE_GATE_ADMIN`, with a 7-day execution delay.
 
 > **Specified, not yet implemented.** In the reference contracts `setConformanceGate` answers to `ROLE_PROTOCOL_ADMIN`; `ROLE_GATE_ADMIN` and its delay do not exist yet.
 
 See [Governance](../protocol/governance.md) and [AccessManager](../smart-contracts/access-manager.md).
+
+### Are the contracts upgradeable?
+
+Seven of the nine are, through UUPS proxies. An upgrade keeps a contract's address and its stored state, so files keep their `notaId` and balances do not move. It can change any rule of the contract, so upgrades have a role of their own, `ROLE_UPGRADER`, and the specification requires a public delay of at least 7 days before one takes effect. The Conformance Gate and the access manager are replaced rather than upgraded.
+
+The testnet contracts on Polygon Amoy predate this and are not upgradeable. See [Upgrades](../smart-contracts/overview.md#upgrades).
 
 ### How do I vote?
 

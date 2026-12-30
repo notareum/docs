@@ -231,6 +231,9 @@ The governance-controlled address that receives the treasury share of collected 
 ### Unbonding period
 The mandatory 14 days between `requestUnstake` and `completeUnstake`. It stops a validator from exiting immediately after misbehaving.
 
+### Upgrade
+Replacing the code behind a contract's proxy with `upgradeToAndCall`. The address and the stored state stay, so every `notaId` stays valid. Restricted to `ROLE_UPGRADER`, with an execution delay of at least 7 days in the specification. See [Upgrades](../smart-contracts/overview.md#upgrades).
+
 ### UTI (Universal Transfer Interface)
 The design concept behind Notareum: a standard for sharing and verifying blockchain resources as portable, cryptographically signed, registry-backed files, on any chain.
 

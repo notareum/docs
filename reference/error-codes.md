@@ -81,7 +81,7 @@ The gate reverts with the number of the first rule that fails. The registry rais
 | `AlreadyVoted(uint256 requestId, address validator)` | The validator has already voted on this request. |
 | `RequestNotFound(uint256 requestId)` | The file has no open request. |
 | `RequestAlreadyResolved(uint256 requestId)` | The request has already been resolved. |
-| `ZeroAddress()` | A zero address was passed to the constructor or to `setFeeManager`. |
+| `ZeroAddress()` | A zero address was passed to `initialize` or to `setFeeManager`. |
 
 > **Specified, not yet implemented.** The specification adds `RequestExpired`, for an attestation submitted after a request's deadline, and `RequestNotExpired`, for `expireRequest` called before it. Request expiry is not in the contract yet.
 
@@ -95,7 +95,7 @@ The gate reverts with the number of the first rule that fails. The registry rais
 | `InsufficientStake(uint256 requested, uint256 available)` | `requestUnstake` for more than is staked. |
 | `NothingToClaim()` | `completeUnstake` with no matured request, or `claimRewards` with nothing accrued. |
 | `DailyLimitExceeded(address validator, uint256 limit)` | The validator has reached the tier's daily attestation limit. It surfaces from `submitAttestation`. |
-| `ZeroAddress()` | The constructor was given a zero token address. |
+| `ZeroAddress()` | `initialize` was given a zero token address. |
 
 ### SlashingManager
 
@@ -105,7 +105,7 @@ The gate reverts with the number of the first rule that fails. The registry rais
 | `InvalidEvidence()` | `reportValidator` with empty evidence. |
 | `DisputeNotFound(uint256 disputeId)` | No dispute has this ID. |
 | `DisputeAlreadyResolved(uint256 disputeId)` | The dispute is no longer open. |
-| `ZeroAddress()` | A zero address was passed to the constructor or to `setBurnAddress`. |
+| `ZeroAddress()` | A zero address was passed to `initialize` or to `setBurnAddress`. |
 
 ### FeeManager
 
@@ -117,7 +117,7 @@ The gate reverts with the number of the first rule that fails. The registry rais
 | `NoValidators()` | `distributeFees` with an empty list. |
 | `NothingToDistribute()` | `distributeFees` with no pending fees. |
 | `NothingToClaim()` | `claimReward` with a zero balance. |
-| `ZeroAddress()` | A zero address was passed to the constructor, `setTreasury`, or `setBurnAddress`, or appears in the list given to `distributeFees`. |
+| `ZeroAddress()` | A zero address was passed to `initialize`, `setTreasury`, or `setBurnAddress`, or appears in the list given to `distributeFees`. |
 
 ### NOTA Token
 
@@ -136,7 +136,7 @@ The gate reverts with the number of the first rule that fails. The registry rais
 | `NotLockOwner(uint256 tokenId, address caller)` | The caller does not own the lock token. |
 | `LockNotExpired(uint256 tokenId, uint256 expiry, uint256 current)` | `withdraw` before the lock has expired. |
 | `NewDurationNotLonger(uint256 newEnd, uint256 currentEnd)` | `extendLock` would not move the expiry later. |
-| `ZeroAddress()` | The constructor was given a zero token address. |
+| `ZeroAddress()` | `initialize` was given a zero token address. |
 
 ### Errors from OpenZeppelin
 
@@ -145,6 +145,7 @@ These come from the libraries the contracts are built on and can surface from an
 | Error | Raised when |
 |---|---|
 | `AccessManagedUnauthorized(address caller)` | A restricted function was called by an account without the required role. |
+| `InvalidInitialization()` | `initialize` was called on a contract that is already initialized, or on an implementation directly. |
 | `EnforcedPause()` | The function is blocked because the contract is paused. |
 | `ERC20InsufficientAllowance(address spender, uint256 allowance, uint256 needed)` | The payer has not approved the contract for the fee, stake, bond, or lock amount. |
 | `ERC20InsufficientBalance(address sender, uint256 balance, uint256 needed)` | The payer does not hold enough NOTA. |
