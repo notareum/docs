@@ -11,7 +11,7 @@ The fee manager does not set prices. Each fee is set where it is charged:
 | Social verification fee | Constants on the verification engine | `FEE_BASIC`, `FEE_ENHANCED`, `FEE_INSTITUTIONAL` |
 | Dispute bond | Constants on the slashing manager | `BOND_BASIC`, `BOND_ENHANCED`, `BOND_INSTITUTIONAL` |
 
-This page describes the contract as specified in protocol v1.1 (draft). The protocol-level explanation is in [Fee Model](../protocol/fee-model.md).
+This page describes the contract as specified in protocol v1.1. The protocol-level explanation is in [Fee Model](../protocol/fee-model.md).
 
 ## Fee types
 

@@ -2,9 +2,9 @@
 
 The Notareum contracts are the on-chain half of the protocol. They mint `.nota` files, keep one registry record per file, run social verification, hold validator stakes, and carry the NOTA token and its governance lock. This page shows how the contracts fit together. Each contract has a page of its own.
 
-The contracts implement protocol v1.1 (draft). The source is in [github.com/notareum/contracts](https://github.com/notareum/contracts) under the MIT license: Solidity 0.8.27, OpenZeppelin Contracts 5.x, built with Hardhat.
+The contracts implement protocol v1.1. The source is in [github.com/notareum/contracts](https://github.com/notareum/contracts) under the MIT license: Solidity 0.8.27, OpenZeppelin Contracts 5.x, built with Hardhat.
 
-> **Status: pre-release.** The v1.1 specification is a draft, no audit report has been published, and the contracts are deployed on testnets only. Everything here can change.
+> **Status: pre-release.** No audit report has been published, and the contracts are deployed on testnets only. Everything here can change.
 
 ## The contracts
 
@@ -186,7 +186,7 @@ These are constants or constructor defaults in the repository. The [protocol spe
 
 ## Where the code trails the specification
 
-These pages follow the specification and mark each difference where it occurs. The v1.1 draft states rules that the contracts do not implement yet:
+These pages follow the specification and mark each difference where it occurs. v1.1 states rules that the contracts do not implement yet:
 
 - **Request expiry.** A social verification request has no `deadline`, and there is no `expireRequest` or `setRequestTimeout`. A request that never reaches quorum leaves its file `PENDING`.
 - **Signature size.** The gate does not cap a signature at 4,096 bytes.

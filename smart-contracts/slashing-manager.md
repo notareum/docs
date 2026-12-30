@@ -2,7 +2,7 @@
 
 `NotareumSlashingManager` is where misconduct is reported and penalized. Anyone with evidence that a validator approved a file they should not have can open a dispute by posting a NOTA bond. An arbitrator resolves it. A guilty verdict slashes the validator's stake and rewards the reporter. An innocent verdict burns the reporter's bond.
 
-Protocol v1.1 (draft) also gives this contract a second job, content reports, which challenge a minted file instead of a validator. Content reports are specified but are not in the contract yet.
+Protocol v1.1 also gives this contract a second job, content reports, which challenge a minted file instead of a validator. Content reports are specified but are not in the contract yet.
 
 The protocol-level explanation is in [Slashing](../protocol/slashing.md) and [Dispute Resolution](../protocol/dispute-resolution.md).
 

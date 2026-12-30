@@ -2,7 +2,7 @@
 
 `NotareumVeNOTA` is the vote-escrow contract. A holder locks NOTA for between 91 days and 4 years and receives an ERC-721 token that represents the lock. The lock's voting power is highest when it is created and decays linearly to zero at expiry. After expiry the owner withdraws the NOTA and the token is burned.
 
-veNOTA is carried over unchanged from v1.0 in protocol v1.1 (draft). The protocol-level explanation is in [Governance](../protocol/governance.md).
+veNOTA is carried over unchanged from v1.0 in protocol v1.1. The protocol-level explanation is in [Governance](../protocol/governance.md).
 
 ## Parameters
 

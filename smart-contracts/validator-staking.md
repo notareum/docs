@@ -2,7 +2,7 @@
 
 `NotareumValidatorStaking` holds the NOTA that validators stake to take part in social verification. It assigns one of four tiers from the staked amount, enforces a daily limit on attestations, applies a 14-day unbonding period to withdrawals, and lets the slashing manager take stake from a validator found guilty in a dispute.
 
-Staking is carried over unchanged from v1.0 in protocol v1.1 (draft). The protocol-level explanation is in [Staking and Tiers](../protocol/staking-and-tiers.md).
+Staking is carried over unchanged from v1.0 in protocol v1.1. The protocol-level explanation is in [Staking and Tiers](../protocol/staking-and-tiers.md).
 
 ## Tiers
 

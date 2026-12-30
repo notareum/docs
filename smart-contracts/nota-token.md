@@ -2,7 +2,7 @@
 
 `NotareumNOTAToken` is NOTA, the ERC-20 utility and governance token of the protocol. It pays mint, alias, and social verification fees, it is what validators stake and reporters post as bonds, and it is what holders lock for veNOTA voting power. The contract is OpenZeppelin's ERC-20 with the permit, votes, burnable, and pausable extensions, and with mint and burn functions that answer to the access manager.
 
-The token is carried over unchanged from v1.0 in protocol v1.1 (draft).
+The token is carried over unchanged from v1.0 in protocol v1.1.
 
 ## Key properties
 

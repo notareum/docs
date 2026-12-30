@@ -2,7 +2,7 @@
 
 `NotareumConformanceGate` is the on-chain validator that every mint passes through. The registry calls it with the full content of a draft, and the gate accepts the content only if it is well formed, inert, authentically signed by its issuer, and admissible under the registry's current state. If any rule fails, the mint reverts and no file exists.
 
-The gate is new in protocol v1.1 (draft). The protocol-level explanation is in [Minting and the Conformance Gate](../protocol/minting-and-conformance-gate.md).
+The gate is new in protocol v1.1. The protocol-level explanation is in [Minting and the Conformance Gate](../protocol/minting-and-conformance-gate.md).
 
 Passing the gate means the content obeys the rules. It does not mean the content is true. A new phishing address passes the gate. That is why a minted file is `REGISTERED`, not `VERIFIED`, and why the two must never be presented as the same thing.
 

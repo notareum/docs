@@ -2,7 +2,7 @@
 
 `NotareumNotaRegistry` is the on-chain record of every `.nota` file and of the resources those files describe. A file is created by calling `mint`, which passes its content through the [Conformance Gate](conformance-gate.md) and writes one record, keyed by `notaId`. The registry also tracks which file is an issuer's current one for a resource, which file is canonical for a resource, the alias bound to each claim, and a denylist.
 
-This page describes the contract as specified in protocol v1.1 (draft). The protocol-level explanation is in [Resource Registry](../protocol/resource-registry.md).
+This page describes the contract as specified in protocol v1.1. The protocol-level explanation is in [Resource Registry](../protocol/resource-registry.md).
 
 > **Changed from v1.0.** The v1.0 registry was keyed by resource and filled by an optional `register()` call. In v1.1 minting is registration. `register()`, `updateResource()`, `registerAlias()`, and `proofHash` are removed, and `UNVERIFIED` is renamed `REGISTERED`.
 

@@ -2,7 +2,7 @@
 
 `NotareumVerificationEngine` runs social verification. Any account can ask for a minted file to be verified at one of three levels. Staked validators vote on the request, and once enough votes are in the engine resolves it. An approved file becomes `VERIFIED` in the registry and canonical for its resource.
 
-This page describes the contract as specified in protocol v1.1 (draft). The protocol-level explanation is in [Verification Engine](../protocol/verification-engine.md).
+This page describes the contract as specified in protocol v1.1. The protocol-level explanation is in [Verification Engine](../protocol/verification-engine.md).
 
 > **Changed from v1.0.** `requestVerification`, `submitAttestation`, and `getAttestations` take a `notaId` in place of a `resourceId`: the subject of verification is a minted file. What v1.0 called verification is now named social verification. Levels, quorums, thresholds, and fees are unchanged.
 

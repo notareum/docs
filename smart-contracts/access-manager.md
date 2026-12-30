@@ -2,7 +2,7 @@
 
 `NotareumAccessManager` decides who may call the privileged functions of every other protocol contract. It is OpenZeppelin's `AccessManager` (Contracts 5.x) with two additions: named constants for the protocol's roles, and convenience functions that map each restricted function to its role.
 
-This page describes the contract as specified in protocol v1.1 (draft). Roles and governance are explained in [Governance](../protocol/governance.md).
+This page describes the contract as specified in protocol v1.1. Roles and governance are explained in [Governance](../protocol/governance.md).
 
 ## How it works
 
