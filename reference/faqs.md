@@ -187,7 +187,7 @@ See [Governance](../protocol/governance.md) and [AccessManager](../smart-contrac
 
 Seven of the nine are, through UUPS proxies. An upgrade keeps a contract's address and its stored state, so files keep their `notaId` and balances do not move. It can change any rule of the contract, so upgrades have a role of their own, `ROLE_UPGRADER`, and the specification requires a public delay of at least 7 days before one takes effect. The Conformance Gate and the access manager are replaced rather than upgraded.
 
-The testnet contracts on Polygon Amoy predate this and are not upgradeable. See [Upgrades](../smart-contracts/overview.md#upgrades).
+See [Upgrades](../smart-contracts/overview.md#upgrades).
 
 ### How do I vote?
 
