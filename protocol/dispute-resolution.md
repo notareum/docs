@@ -25,7 +25,7 @@ flowchart TD
     D --> E{Verdict}
     E -->|Guilty| F[Validator slashed]
     F --> G[Reporter gets bond back<br/>+ 10% of slash]
-    F --> H[Slashed tokens burned]
+    F --> H[Other 90% of slash burned]
     E -->|Innocent| I[Bond burned]
     I --> J[Validator stake unaffected]
     E -->|Dismissed| K[Bond returned to reporter]
@@ -69,8 +69,8 @@ Both are restricted to `ROLE_SLASHING_ARBITRATOR`. The arbitration committee rev
 
 1. The validator's current tier determines the [slash rate](slashing.md#slash-rates-by-tier).
 2. `slashedAmount = (stakedAmount * slashBps) / 10000`.
-3. The tokens move from `NotareumValidatorStaking` to `NotareumSlashingManager` and are forwarded to `burnAddress`.
-4. `reporterReward = (slashedAmount * 1000) / 10000` (10%).
+3. The tokens move from `NotareumValidatorStaking` to `NotareumSlashingManager`.
+4. `reporterReward = (slashedAmount * 1000) / 10000` (10%). The rest, `slashedAmount - reporterReward`, is forwarded to `burnAddress`.
 5. The reporter receives `bondAmount + reporterReward`.
 
 **Innocent.** The reporter's bond is transferred to `burnAddress`. The validator's stake is unaffected.
@@ -105,15 +105,17 @@ struct Dispute {
 
 A `BASIC` tier validator with 10,000 NOTA staked is caught approving a false file. The reporter posts a 1,000 NOTA bond and the committee rules guilty.
 
-* Slash: 25% of 10,000 = 2,500 NOTA burned
+* Slash: 25% of 10,000 = 2,500 NOTA
 * Reporter reward: 10% of 2,500 = 250 NOTA
+* Burned: 2,500 - 250 = 2,250 NOTA
 * Reporter receives: 1,000 (bond) + 250 (reward) = 1,250 NOTA
 
 An `ENTERPRISE` validator with 250,000 NOTA is caught in coordinated collusion.
 
-* Slash: 50% of 250,000 = 125,000 NOTA burned
+* Slash: 50% of 250,000 = 125,000 NOTA
 * Reporter posted: 25,000 NOTA bond
 * Reporter reward: 10% of 125,000 = 12,500 NOTA
+* Burned: 125,000 - 12,500 = 112,500 NOTA
 * Reporter receives: 25,000 + 12,500 = 37,500 NOTA
 
 ## Content reports

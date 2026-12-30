@@ -94,7 +94,7 @@ Misbehavior is punished via slashing. Slash rates scale with tier.
 | ENTERPRISE | 50% |
 | INSTITUTIONAL | 75% |
 
-Slashed tokens are burned, removing them permanently from supply. Reporters who successfully dispute a validator receive their bond back plus 10% of the slashed amount. A validator is not slashed merely because a file they approved is later revoked by a content report; that takes a separate validator dispute, for which the upheld report is evidence. See [Slashing](slashing.md) and [Dispute Resolution](dispute-resolution.md) for details.
+A reporter who successfully disputes a validator receives their bond back plus 10% of the slashed amount. The rest of the slash is burned, removing it permanently from supply. A validator is not slashed merely because a file they approved is later revoked by a content report; that takes a separate validator dispute, for which the upheld report is evidence. See [Slashing](slashing.md) and [Dispute Resolution](dispute-resolution.md) for details.
 
 ## Joining the network
 

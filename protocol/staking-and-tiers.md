@@ -128,7 +128,7 @@ Restricted to `ROLE_SLASHING_ARBITRATOR` (the `SlashingManager`). Effects:
 
 * `stakedAmount` is reduced by `amount` (capped at current stake).
 * Tier is recalculated.
-* Slashed tokens are transferred to the caller and subsequently burned.
+* Slashed tokens are transferred to the caller, which pays the reporter's 10% reward out of them and burns the rest.
 
 Slash amounts are computed by the SlashingManager using the tier slash rate. See [Slashing](slashing.md).
 

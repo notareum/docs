@@ -1,6 +1,6 @@
 # Slashing
 
-Slashing is the economic deterrent that keeps validators honest. When a validator is found guilty of misconduct through the dispute process, a tier-dependent share of their stake is burned and a reward is paid to the reporter. This page covers slash rates, burn mechanics, reporter rewards, and the reasoning behind them, as of protocol v1.1. For the full dispute lifecycle, and for content reports against a file, see [Dispute Resolution](dispute-resolution.md).
+Slashing is the economic deterrent that keeps validators honest. When a validator is found guilty of misconduct through the dispute process, a tier-dependent share of their stake is slashed: 10% of it rewards the reporter and the rest is burned. This page covers slash rates, burn mechanics, reporter rewards, and the reasoning behind them, as of protocol v1.1. For the full dispute lifecycle, and for content reports against a file, see [Dispute Resolution](dispute-resolution.md).
 
 ## What can be slashed, and what cannot
 
@@ -42,7 +42,7 @@ flowchart LR
     D -->|Guilty| E[Compute slash amount]
     E --> F[ValidatorStaking.slash]
     F --> G[Tokens to SlashingManager]
-    G --> H[Forward to burnAddress]
+    G --> H[90% to burnAddress]
     G --> I[Reporter reward: 10% of slashed]
     G --> J[Return bond to reporter]
     D -->|Innocent| K[Bond burned]
@@ -55,7 +55,7 @@ flowchart LR
 slashedAmount = (stakedAmount * slashBps) / 10000
 ```
 
-The slashed amount moves from `NotareumValidatorStaking` to `NotareumSlashingManager` and is forwarded to `burnAddress` (a dead address or a token contract with burn capability). Supply is permanently reduced.
+The slashed amount moves from `NotareumValidatorStaking` to `NotareumSlashingManager`. The reporter's reward is taken out of it, and the rest is forwarded to `burnAddress` (a dead address or a token contract with burn capability). Supply is permanently reduced.
 
 ## Reporter reward
 
@@ -63,11 +63,11 @@ The slashed amount moves from `NotareumValidatorStaking` to `NotareumSlashingMan
 reporterReward = (slashedAmount * REPORTER_REWARD_BPS) / 10000
 ```
 
-`REPORTER_REWARD_BPS` is 1000 (10%). On a guilty verdict the reporter receives `bondAmount + reporterReward`. On an innocent verdict the bond is burned, which prices frivolous reports.
+`REPORTER_REWARD_BPS` is 1000 (10%). The reward is paid out of the slashed tokens, never from the bonds of other disputes. On a guilty verdict the reporter receives `bondAmount + reporterReward`. On an innocent verdict the bond is burned, which prices frivolous reports.
 
 ## Burn mechanics
 
-Slashed tokens are burned by transferring them to `burnAddress`. The whitepaper describes three burn scenarios:
+Slashed tokens, less the reporter's reward, are burned by transferring them to `burnAddress`. The whitepaper describes three burn scenarios:
 
 * **False verification:** 25 to 75% of stake, depending on tier.
 * **Repeated offenses:** governance may increase the effective slash rate up to 100%.
