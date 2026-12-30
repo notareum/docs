@@ -25,12 +25,12 @@ This page summarizes the changelogs kept in the repositories themselves, which a
 - `NotareumFeeManager` now restricts `collectFee` and `distributeFees` to `ROLE_OPERATOR`, as the specification requires. `distributeFees` refuses an empty list and carries what it cannot split to the next distribution, and `NotareumVerificationEngine` pays the unrefunded part of a rejected fee in through `collectFee`. See [FeeManager](../smart-contracts/fee-manager.md).
 - Seven of the nine contracts are upgradeable, through UUPS proxies. Upgrades answer to a new role, `ROLE_UPGRADER` (role 8). Every existing function and event is unchanged, so SDK 2.x works with them as it is. See [Upgrades](../smart-contracts/overview.md#upgrades).
 - `NotareumNOTAToken` mints the initial supply to an address given at initialization, and no longer to whoever deploys it.
-- Deployed on Ethereum Sepolia, Polygon Amoy, BNB Smart Chain Testnet, and Base Sepolia, with verified sources. There is no mainnet deployment. **On 2026-12-30 the deployments on Sepolia, BNB testnet, and Base Sepolia were replaced by upgradeable contracts at new addresses.** Polygon Amoy keeps the earlier contracts for now. See [Contract Addresses](contract-addresses.md).
+- Deployed on Ethereum Sepolia, Polygon Amoy, BNB Smart Chain Testnet, and Base Sepolia, with verified sources. There is no mainnet deployment. **On 2026-12-30 the deployments on all four testnets were replaced by upgradeable contracts at new addresses.** See [Contract Addresses](contract-addresses.md).
 
 ### dApp
 
 - Runs on the four testnets. The network is picked in the app, the contract addresses are built in, and the wallet is asked to switch before it signs or sends.
-- Uses the upgradeable contracts on Ethereum Sepolia, BNB testnet, and Base Sepolia since 2026-12-30.
+- Uses the upgradeable contracts on all four testnets since 2026-12-30.
 - Event logs are read in pages within the limits of public RPC endpoints, and a list says so when part of the history could not be read.
 
 ### Python SDK and Rust SDK
