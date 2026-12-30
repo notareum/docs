@@ -2,13 +2,14 @@
 
 The Notareum Protocol whitepaper explains the design of the protocol: the `.nota` file format, how files are minted and verified, the economics of the validator network, and the distribution of the NOTA token. It is MIT-licensed, and its LaTeX source is at [github.com/notareum/whitepaper](https://github.com/notareum/whitepaper).
 
-> **Current version: 1.1, November 2026.** It describes protocol v1.1, the active version. The paper explains and argues; it does not specify. The exact rules are in the [v1.1 specification](https://github.com/notareum/protocol/tree/main/v1.1), and where the two differ the specification is the authority.
+> **Current version: 1.1.1, December 2026.** It describes protocol v1.1, the active version. The paper explains and argues; it does not specify. The exact rules are in the [v1.1 specification](https://github.com/notareum/protocol/tree/main/v1.1), and where the two differ the specification is the authority.
 
 ## Download
 
 | Version | Date | Pages | PDF | Describes |
 |---|---|---|---|---|
-| **1.1** | November 2026 | 15 | [Download](https://notareum.com/whitepaper/notareum-whitepaper-v1.1.pdf) | Protocol v1.1. A `.nota` file is a binary container, created by minting it through the Conformance Gate. |
+| **1.1.1** | December 2026 | 15 | [Download](https://github.com/notareum/whitepaper/raw/main/notareum.v1.1.1.pdf) | Protocol v1.1. Corrects the slashing figures of version 1.1. |
+| 1.1 | November 2026 | 15 | [Download](https://github.com/notareum/whitepaper/raw/main/notareum.v1.1.pdf) | Protocol v1.1. A `.nota` file is a binary container, created by minting it through the Conformance Gate. |
 | 1.0 | February 2026 | 10 | [Download](https://github.com/notareum/whitepaper/raw/main/notareum.v1.0.pdf) | Protocol v1.0. A `.nota` file is a signed JSON document that can be registered and then verified. |
 
 A released PDF keeps its version number and is never overwritten. The paper also has a page at [notareum.com/whitepaper](https://notareum.com/whitepaper/).
@@ -20,6 +21,8 @@ A released PDF keeps its version number and is never overwritten. The paper also
 - **Two stages of verification.** Registry verification is automatic and applies to every file. Verification by staked validators, the only kind in version 1.0, becomes the optional second stage and is called social verification.
 
 The verification levels, the validator tiers, and the token economics of version 1.0 are unchanged.
+
+**Version 1.1.1** corrects one paragraph of the paper. Version 1.1 gave a flat 50% slash for a false verification. The rate is 25% to 75% of the validator's stake, depending on its tier, and a full slash for repeated offenses or collusion takes a governance decision. The protocol itself did not change. See [Slashing](../protocol/slashing.md).
 
 ## Sections
 
@@ -49,7 +52,7 @@ Without `latexmk`, run `pdflatex main.tex` twice so that the cross-references re
 
 ## Citing
 
-> Notareum Labs. "The Notareum Protocol: A Universal Transfer Interface for Verified Blockchain Resource Sharing." Working Paper v1.1, November 2026.
+> Notareum Labs. "The Notareum Protocol: A Universal Transfer Interface for Verified Blockchain Resource Sharing." Working Paper v1.1.1, December 2026.
 
 ```bibtex
 @techreport{notareum2026,
@@ -57,10 +60,10 @@ Without `latexmk`, run `pdflatex main.tex` twice so that the cross-references re
   author      = {{Notareum Labs}},
   institution = {Notareum Labs},
   type        = {Working Paper},
-  number      = {v1.1},
+  number      = {v1.1.1},
   year        = {2026},
-  month       = nov,
-  url         = {https://notareum.com/whitepaper}
+  month       = dec,
+  url         = {https://github.com/notareum/whitepaper}
 }
 ```
 
