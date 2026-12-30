@@ -41,7 +41,7 @@ A Universal Transfer Interface (UTI) is a single standard that works across all 
 * the issuer's signature over the whole content
 * the receipt of the mint transaction that put the file on the registry
 
-Under protocol v1.1 (draft) a file is created by minting it, so every `.nota` file has a registry record that anyone can read. What the record says matters:
+Under protocol v1.1 a file is created by minting it, so every `.nota` file has a registry record that anyone can read. What the record says matters:
 
 * Every file is **registered**: it passed the on-chain Conformance Gate, which checks that the content is well formed, inert, and signed by its issuer.
 * A file can additionally be **socially verified**: a quorum of staked validators has checked that the resource exists, that the issuer controls it, and that it is not an impersonation or a known scam.

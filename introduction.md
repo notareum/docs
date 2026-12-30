@@ -10,7 +10,7 @@ A `.nota` file is created by **minting** it. The mint transaction passes the con
 
 The validator network is secured by the `$NOTA` token and governed through its vote-escrowed form, `veNOTA`. Notareum is open source. The protocol specification, the smart contracts, the SDKs, and a library of examples are all on GitHub. This documentation covers the protocol, the token design, developer tooling, operator guides, and integration patterns.
 
-> **Protocol version.** These pages describe protocol v1.1, which is a draft. The contracts and the TypeScript SDK 2.x implement it. The Python and Rust SDKs still implement v1.0 and cannot create or read v1.1 files yet. The contracts are deployed on four testnets, and not on any mainnet: see [Contract Addresses](reference/contract-addresses.md).
+> **Protocol version.** These pages describe protocol v1.1, the active version. The contracts and the TypeScript SDK 2.x implement it. The Python and Rust SDKs still implement v1.0 and cannot create or read v1.1 files yet. The contracts are deployed on four testnets, and not on any mainnet: see [Contract Addresses](reference/contract-addresses.md).
 
 ## Architecture at a glance
 
@@ -53,8 +53,8 @@ A draft that fails the gate never becomes a file. A file that passes is `REGISTE
 
 | Repository | Description |
 |---|---|
-| `protocol` | Versioned protocol specification (v1.0, and the v1.1 draft) |
-| `contracts` | Solidity smart contracts (v1.1 draft) |
+| `protocol` | Versioned protocol specification (v1.1, and v1.0, which it supersedes) |
+| `contracts` | Solidity smart contracts (v1.1) |
 | `core` | Reference implementation of the `.nota` format |
 | `notareum-ts-sdk` | TypeScript SDK (`@notareum/sdk`), 2.x implements v1.1 |
 | `notareum-py-sdk` | Python SDK (`notareum`), implements v1.0 |

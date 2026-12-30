@@ -1,6 +1,6 @@
 # Quick Start
 
-This guide takes you from an empty project to a `.nota` file you minted yourself, and then reads it back the way a recipient would. It uses the TypeScript SDK 2.x, which implements protocol v1.1 (draft).
+This guide takes you from an empty project to a `.nota` file you minted yourself, and then reads it back the way a recipient would. It uses the TypeScript SDK 2.x, which implements protocol v1.1.
 
 Under v1.1 a `.nota` file is created by **minting** it: a transaction that passes the content through the on-chain Conformance Gate and writes the registry record. There is no such thing as an unregistered `.nota` file, so even the first example needs a chain to talk to.
 

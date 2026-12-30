@@ -2,7 +2,7 @@
 
 Notareum is an open protocol for sharing blockchain resources as signed, registered files. It defines a file type, the `.nota` file, that describes a wallet address, a smart contract, a transaction, an NFT, an IPFS CID, or a piece of structured metadata, together with the chain it lives on, a human-readable name, the signature of the account that issued it, and the receipt of the on-chain transaction that created it. Any wallet, exchange, or dapp can read the file and ask the registry what is known about it before a user acts on it.
 
-This page describes protocol v1.1, which is a draft.
+This page describes protocol v1.1, the active version.
 
 The protocol has four parts:
 

@@ -2,7 +2,7 @@
 
 Notareum positions itself as a dedicated trust layer for Web3, sitting between users and the underlying blockchain infrastructure. Just as HTTPS added a trust layer on top of HTTP, Notareum adds a trust layer on top of raw blockchain resources. HTTPS did not replace HTTP. It wrapped every HTTP interaction in an envelope that software can check. Notareum does the same thing for blockchain identifiers.
 
-This page describes protocol v1.1, which is a draft.
+This page describes protocol v1.1, the active version.
 
 ## Where the trust layer sits
 
