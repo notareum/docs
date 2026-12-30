@@ -2,7 +2,7 @@
 
 A single entity usually operates on multiple chains. A DAO has a treasury on Ethereum, operations accounts on Arbitrum, grants on Base, a Solana program, and a Bitcoin cold vault. Today, linking these addresses to one identity depends on convention: a social media bio, a governance forum post, a page on the website. None of those can be checked by software. With Notareum, one **issuer account** mints a `.nota` file for each of those addresses, and the registry gives every reader the same list.
 
-This page describes protocol v1.1 (draft). Code uses the TypeScript SDK 2.x.
+This page describes protocol v1.1. Code uses the TypeScript SDK 2.x.
 
 ## The model
 

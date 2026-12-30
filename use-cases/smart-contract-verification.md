@@ -2,7 +2,7 @@
 
 A deployed smart contract is bytecode at an address. Nothing in that bytecode tells a user who wrote it, which source it was compiled from, or whether it has been audited. Block explorers partly solve this with source uploads, but that is per-chain and tells you nothing about who stands behind the contract. Notareum lets a team mint a `.nota` file for a contract address that names the issuer and points to the source and audits, and lets staked validators attest that the issuer really is the party behind the contract.
 
-This page describes protocol v1.1 (draft). Code uses the TypeScript SDK 2.x.
+This page describes protocol v1.1. Code uses the TypeScript SDK 2.x.
 
 ## What a contract file says
 

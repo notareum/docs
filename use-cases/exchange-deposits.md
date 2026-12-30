@@ -2,7 +2,7 @@
 
 Centralized exchange deposit addresses are a prime target. Phishing pages clone exchange interfaces and substitute attacker-controlled addresses. Malware swaps copied addresses at paste time. Support impersonators message users with "deposit addresses". In every one of these the exchange itself is never compromised: the attack happens between the exchange and the user's wallet. Notareum gives exchanges a way to publish deposit addresses as `.nota` files that a wallet checks against an on-chain registry before a transaction is signed.
 
-This page describes protocol v1.1 (draft). Code uses the TypeScript SDK 2.x.
+This page describes protocol v1.1. Code uses the TypeScript SDK 2.x.
 
 ## The problem
 

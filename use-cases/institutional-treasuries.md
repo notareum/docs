@@ -2,7 +2,7 @@
 
 Crypto treasuries, whether held by public companies, DAOs, foundations, or asset managers, face a recurring operational problem: showing auditors, counterparties, and stakeholders that a given on-chain address belongs to the institution. Spreadsheets, internal wikis, and signed PDFs fall apart at audit time. Notareum gives a treasury a public, machine-readable record instead: a `.nota` file for every treasury address, all issued by one account, each with a registry record that anyone can query without asking the treasury team for a screenshot.
 
-This page describes protocol v1.1 (draft). Code uses the TypeScript SDK 2.x.
+This page describes protocol v1.1. Code uses the TypeScript SDK 2.x.
 
 > **Everything here is public.** Minting publishes a file's content and metadata on-chain permanently, and revocation does not erase it. A treasury should mint only what it intends to disclose: its addresses, yes; internal approval notes, counterparties' names, or anything personal, no.
 

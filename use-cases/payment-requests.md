@@ -2,7 +2,7 @@
 
 A payment request tells a customer where to send money and how much. The dangerous half is the "where". Notareum lets a merchant publish its receiving address as a `.nota` file, so the customer's wallet can check the destination against the registry and show who it belongs to before anything is signed.
 
-This page describes protocol v1.1 (draft). Code uses the TypeScript SDK 2.x.
+This page describes protocol v1.1. Code uses the TypeScript SDK 2.x.
 
 ## The problem with traditional payment links
 

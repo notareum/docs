@@ -2,7 +2,7 @@
 
 The most common crypto user-to-user interaction is "send me your address". It is also one of the most dangerous: a single swapped character routes funds irreversibly into the wrong place, and attackers exploit this by tampering with chat clients, spoofing identities, and poisoning clipboards. Notareum replaces raw address exchange with `.nota` files that the recipient's wallet checks against an on-chain registry.
 
-This page describes protocol v1.1 (draft). Code uses the TypeScript SDK 2.x.
+This page describes protocol v1.1. Code uses the TypeScript SDK 2.x.
 
 ## The problem today
 

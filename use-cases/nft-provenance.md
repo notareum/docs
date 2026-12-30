@@ -2,7 +2,7 @@
 
 NFTs are trivial to clone. The token standard binds a contract and a token ID to a URI, but nothing at the protocol level says the artist is who the listing claims, or that the same work has not been minted on five other chains by impostors. Notareum lets a creator mint a `.nota` file for a collection, lets staked validators attest that the creator really is behind it, and gives marketplaces and wallets one place to check before they render, list, or buy.
 
-This page describes protocol v1.1 (draft). Code uses the TypeScript SDK 2.x.
+This page describes protocol v1.1. Code uses the TypeScript SDK 2.x.
 
 ## What gets described
 
