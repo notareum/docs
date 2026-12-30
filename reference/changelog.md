@@ -6,21 +6,38 @@ This page summarizes the changelogs kept in the repositories themselves, which a
 
 | Component | Current version | Protocol version it implements |
 |---|---|---|
-| Protocol specification | v1.0 stable, v1.1 draft | |
-| Contracts (`github.com/notareum/contracts`) | Pre-release, on testnets | v1.1 (draft) |
-| TypeScript SDK (`@notareum/sdk`) | 2.1.0 | v1.1 (draft) |
+| Protocol specification | v1.1 active, v1.0 superseded | |
+| Contracts (`github.com/notareum/contracts`) | Pre-release, on testnets | v1.1 |
+| TypeScript SDK (`@notareum/sdk`) | 2.1.0 | v1.1 |
 | Python SDK (`notareum`) | 0.1.0, installed from its git repository | v1.0 |
 | Rust SDK (`notareum`) | 0.1.0, installed from its git repository | v1.0 |
 
 ## Unreleased
 
-### Protocol v1.1 (draft)
+### Contracts
 
-v1.1 is a draft and has not been released. It makes two changes to the workflow: the `.nota` file becomes a structured binary container, and a file is created by minting it through the contracts.
+- The reference contracts follow protocol v1.1. `NotareumNotaRegistry` mints files and keeps one record per file, keyed by `notaId`. `NotareumConformanceGate` is new. `NotareumVerificationEngine` takes requests and attestations by `notaId`.
+- The four rules under "Specified, not yet implemented" in Protocol v1.1 below are not enforced.
+- `NotareumFeeManager` now restricts `collectFee` and `distributeFees` to `ROLE_OPERATOR`, as the specification requires. `distributeFees` refuses an empty list and carries what it cannot split to the next distribution, and `NotareumVerificationEngine` pays the unrefunded part of a rejected fee in through `collectFee`. See [FeeManager](../smart-contracts/fee-manager.md).
+- Deployed on Ethereum Sepolia, Polygon Amoy, BNB Smart Chain Testnet, and Base Sepolia, with verified sources. There is no mainnet deployment. See [Contract Addresses](contract-addresses.md).
 
-**Compatibility.** v1.1 is not wire-compatible with v1.0. A v1.0 parser cannot read a v1.1 file, and a v1.0 JSON document is not a valid v1.1 file. Under the protocol's versioning policy a change to the `.nota` format is a MAJOR change. It is numbered 1.1 because v1.0 has only been deployed to testnet and no mainnet files exist to break; the protocol changelog says that exception should be confirmed, or the release renumbered 2.0, before v1.1 is marked stable. To migrate, a v1.0 document is imported as a draft, its fields are mapped onto the v1.1 content layer, and the issuer signs and mints it.
+### dApp
 
-#### Added
+- Runs on the four testnets. The network is picked in the app, the contract addresses are built in, and the wallet is asked to switch before it signs or sends.
+- Event logs are read in pages within the limits of public RPC endpoints, and a list says so when part of the history could not be read.
+
+### Python SDK and Rust SDK
+
+- Both implement protocol v1.0. They cannot create or read v1.1 files and cannot call the v1.1 contracts.
+- Neither package is published to PyPI or crates.io. Both are installed from their git repositories. See [Python: Getting Started](../sdks/python/getting-started.md) and [Rust: Getting Started](../sdks/rust/getting-started.md).
+
+## Protocol v1.1 – 2026-12-29
+
+v1.1 became the active version of the protocol on 2026-12-29 and supersedes v1.0. It makes two changes to the workflow: the `.nota` file becomes a structured binary container, and a file is created by minting it through the contracts.
+
+**Compatibility.** v1.1 is not wire-compatible with v1.0. A v1.0 parser cannot read a v1.1 file, and a v1.0 JSON document is not a valid v1.1 file. Under the protocol's versioning policy a change to the `.nota` format is a MAJOR change. It is numbered 1.1 because v1.0 has only been deployed to testnet and no mainnet files exist to break. The number was kept when v1.1 became the active version. To migrate, a v1.0 document is imported as a draft, its fields are mapped onto the v1.1 content layer, and the issuer signs and mints it.
+
+### Added
 
 - **Binary container format.** Magic number `89 4E 4F 54 41 0D 0A 1A 0A`, numbered typed objects (`CONT`, `META`, `SIGN`, `RCPT`, `STAT`, `XREF`), a cross-reference table and a 64-byte trailer per revision, and append-only annex revisions. Media type `application/vnd.notareum.nota`. See [.nota File Format](../protocol/nota-file-format.md).
 - **`notaId`**, the EIP-712 digest of the content layer under the registry's domain, as the identity of a file. Reader trust rules, the states a reader may present, and `nota:` reference URIs.
@@ -32,7 +49,7 @@ v1.1 is a draft and has not been released. It makes two changes to the workflow:
 - Two sample files and the script that generates and re-reads them.
 - **Media type handling.** Rules for labelling a file with `application/vnd.notareum.nota` and for treating the label as a hint, with definitions of the type for web servers and operating systems. See [Serving and receiving files](../protocol/nota-file-format.md#serving-and-receiving-files).
 
-#### Changed
+### Changed
 
 - A `.nota` file must contain a registry receipt. Unminted content is a draft and is not a `.nota` file.
 - Verification has two stages. Registry verification is automatic for every file. Verification by the Verification Engine is the optional second stage and is named **social verification**. Its levels, quorums, fees, contract identifiers, and the `VERIFIED` status are unchanged.
@@ -46,13 +63,13 @@ v1.1 is a draft and has not been released. It makes two changes to the workflow:
 - The design principle "Human Readable" becomes "Inspectable". "Registered by Construction" and "Inert and Unambiguous" are added.
 - The specification now says that readers enforce every gate rule that can be checked from the file alone, and not only the Content Safety Rules. The TypeScript SDK already did. See [Rules enforced by readers](../protocol/minting-and-conformance-gate.md#rules-enforced-by-readers).
 
-#### Removed
+### Removed
 
 - `register()`, `updateResource()`, `registerAlias()`, and `proofHash`.
 - The `verification` and `signature` blocks and `issuer.verified` from the content. Status is read from the registry; snapshots of it are cached in annex objects.
 - The media type `application/vnd.notareum.nota+json`, kept only to label legacy v1.0 documents.
 
-#### Specified, not yet implemented
+### Specified, not yet implemented
 
 The specification states these rules. The reference contracts do not enforce them yet.
 
@@ -61,7 +78,7 @@ The specification states these rules. The reference contracts do not enforce the
 - **Gate replacement role.** `setConformanceGate` moves from `ROLE_PROTOCOL_ADMIN` to a dedicated `ROLE_GATE_ADMIN` (role 7), granted with a 7-day execution delay.
 - **Content reports.** `reportNota` and its resolution functions are specified, and `NotareumSlashingManager` does not have them. The protocol changelog lists the first three items under this heading and counts content reports as added; the contracts README lists all four as not implemented.
 
-#### Parameters (draft)
+### Parameters
 
 | Parameter | Value |
 |---|---|
@@ -77,23 +94,6 @@ The specification states these rules. The reference contracts do not enforce the
 
 All v1.0 parameters are unchanged.
 
-### Contracts
-
-- The reference contracts follow the v1.1 draft. `NotareumNotaRegistry` mints files and keeps one record per file, keyed by `notaId`. `NotareumConformanceGate` is new. `NotareumVerificationEngine` takes requests and attestations by `notaId`.
-- The four rules under "Specified, not yet implemented" above are not enforced.
-- `NotareumFeeManager` now restricts `collectFee` and `distributeFees` to `ROLE_OPERATOR`, as the specification requires. `distributeFees` refuses an empty list and carries what it cannot split to the next distribution, and `NotareumVerificationEngine` pays the unrefunded part of a rejected fee in through `collectFee`. See [FeeManager](../smart-contracts/fee-manager.md).
-- Deployed on Ethereum Sepolia, Polygon Amoy, BNB Smart Chain Testnet, and Base Sepolia, with verified sources. There is no mainnet deployment. See [Contract Addresses](contract-addresses.md).
-
-### dApp
-
-- Runs on the four testnets. The network is picked in the app, the contract addresses are built in, and the wallet is asked to switch before it signs or sends.
-- Event logs are read in pages within the limits of public RPC endpoints, and a list says so when part of the history could not be read.
-
-### Python SDK and Rust SDK
-
-- Both implement protocol v1.0. They cannot create or read v1.1 files and cannot call the v1.1 contracts.
-- Neither package is published to PyPI or crates.io. Both are installed from their git repositories. See [Python: Getting Started](../sdks/python/getting-started.md) and [Rust: Getting Started](../sdks/rust/getting-started.md).
-
 ## TypeScript SDK 2.1.0 – 2026-12-16
 
 - A contract account's signature over 4,096 bytes is rejected when a file is read.
@@ -102,7 +102,7 @@ All v1.0 parameters are unchanged.
 
 ## TypeScript SDK 2.0.0 – 2026-11-26
 
-The first SDK release for protocol v1.1 (draft). It is not compatible with 1.x. See [Migrating from 1.x](../sdks/typescript/migrating-from-1x.md).
+The first SDK release for protocol v1.1. It is not compatible with 1.x. See [Migrating from 1.x](../sdks/typescript/migrating-from-1x.md).
 
 ### Breaking changes
 
@@ -136,7 +136,7 @@ Initial release of `@notareum/sdk`, implementing protocol v1.0.
 
 ## [1.0.0-alpha] – 2026-04
 
-Initial public alpha of protocol v1.0, in which a `.nota` file is a signed JSON document that is registered with `register()` and signed with EIP-191. Targets Ethereum Sepolia for end-to-end testing. This entry is kept as history; the v1.1 draft above replaces the file format and the registration flow it describes.
+Initial public alpha of protocol v1.0, in which a `.nota` file is a signed JSON document that is registered with `register()` and signed with EIP-191. Targets Ethereum Sepolia for end-to-end testing. This entry is kept as history; protocol v1.1 above replaces the file format and the registration flow it describes.
 
 ### Protocol
 - Published v1.0 `.nota` file format specification.
@@ -209,7 +209,7 @@ Initial public alpha of protocol v1.0, in which a `.nota` file is a signed JSON 
 
 The protocol specification is numbered MAJOR.MINOR. A MAJOR change breaks the `.nota` format, the consensus rules, or the economic parameters. A MINOR change is a backward-compatible addition. Each version of the specification is kept in its own directory and older versions are never deleted. v1.1 is numbered as a minor version although it changes the file format; the compatibility note above explains why.
 
-SDK packages are versioned independently of the protocol, with Semantic Versioning: a breaking change to an SDK's API is a new major version of that package. The TypeScript SDK 2.x implements protocol v1.1 (draft), and 1.x implemented v1.0.
+SDK packages are versioned independently of the protocol, with Semantic Versioning: a breaking change to an SDK's API is a new major version of that package. The TypeScript SDK 2.x implements protocol v1.1, and 1.x implemented v1.0.
 
 ## Related pages
 
