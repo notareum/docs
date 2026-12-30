@@ -1,6 +1,6 @@
 # TypeScript: Staking
 
-`StakingClient`, reached as `ntm.staking`, wraps `NotareumValidatorStaking`. NOTA holders stake to become validators, who attest to files during social verification. Staking is unchanged between protocol v1.0 and v1.1 (draft); what changed in SDK 2.x is the method names, which now match the contract.
+`StakingClient`, reached as `ntm.staking`, wraps `NotareumValidatorStaking`. NOTA holders stake to become validators, who attest to files during social verification. Staking is unchanged between protocol v1.0 and v1.1; what changed in SDK 2.x is the method names, which now match the contract.
 
 ## Tiers
 

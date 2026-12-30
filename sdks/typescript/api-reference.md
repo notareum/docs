@@ -1,6 +1,6 @@
 # TypeScript: API Reference
 
-The public surface of `@notareum/sdk` 2.x, which implements protocol v1.1 (draft). Read methods need only a `provider`. Write methods need a `signer` and throw `SignerRequiredError` without one.
+The public surface of `@notareum/sdk` 2.x, which implements protocol v1.1. Read methods need only a `provider`. Write methods need a `signer` and throw `SignerRequiredError` without one.
 
 Unless noted, a write method returns the transaction hash as a string and simulates the call before sending it. The mint methods return a `MintResult` instead.
 

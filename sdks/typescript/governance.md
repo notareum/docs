@@ -1,6 +1,6 @@
 # TypeScript: Governance
 
-`GovernanceClient`, reached as `ntm.governance`, wraps `NotareumVeNOTA`. Locking NOTA creates a veNOTA position with voting power. veNOTA is unchanged between protocol v1.0 and v1.1 (draft); what changed in SDK 2.x is that the methods now match the contract: every lock is its own NFT, and the calls take a token ID.
+`GovernanceClient`, reached as `ntm.governance`, wraps `NotareumVeNOTA`. Locking NOTA creates a veNOTA position with voting power. veNOTA is unchanged between protocol v1.0 and v1.1; what changed in SDK 2.x is that the methods now match the contract: every lock is its own NFT, and the calls take a token ID.
 
 ## The veNOTA model
 
@@ -118,7 +118,7 @@ await ntm.governance.withdraw(tokenId);
 
 ## What veNOTA governs in v1.1
 
-The v1.1 draft adds governable parameters for minting: the mint fee (capped at 10 NOTA by a contract constant), the maximum metadata size, the social verification request timeout, and replacement of the Conformance Gate. The SDK reads voting power; it does not create proposals or cast votes. See [Governance](../../protocol/governance.md).
+Protocol v1.1 adds governable parameters for minting: the mint fee (capped at 10 NOTA by a contract constant), the maximum metadata size, the social verification request timeout, and replacement of the Conformance Gate. The SDK reads voting power; it does not create proposals or cast votes. See [Governance](../../protocol/governance.md).
 
 > **Specified, not yet implemented.** The specification assigns gate replacement to a dedicated `ROLE_GATE_ADMIN` with a 7-day execution delay. In the reference contracts `setConformanceGate` still answers to `ROLE_PROTOCOL_ADMIN`, and `setRequestTimeout` does not exist yet.
 

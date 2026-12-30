@@ -1,6 +1,6 @@
 # TypeScript: Getting Started
 
-`@notareum/sdk` 2.x is the TypeScript client for protocol v1.1 (draft). This page installs it, connects it to a registry, mints your first `.nota` file, and reads it back.
+`@notareum/sdk` 2.x is the TypeScript client for protocol v1.1. This page installs it, connects it to a registry, mints your first `.nota` file, and reads it back.
 
 > **Coming from 1.x?** Version 2 is not compatible with 1.x. A `.nota` file is now a binary container that is created by minting it, `registerResource` and `proofHash` are gone, and signing is EIP-712. See [Migrating from 1.x](migrating-from-1x.md).
 

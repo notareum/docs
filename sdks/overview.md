@@ -2,7 +2,7 @@
 
 Notareum has three SDKs: TypeScript, Python, and Rust. They do not implement the same protocol version, and the difference matters before you pick one.
 
-- The **TypeScript SDK 2.x** implements protocol v1.1 (draft). A `.nota` file is a binary container that is created by minting it through the registry.
+- The **TypeScript SDK 2.x** implements protocol v1.1. A `.nota` file is a binary container that is created by minting it through the registry.
 - The **Python and Rust SDKs** implement protocol v1.0, where a `.nota` file is a signed JSON document that is registered in a separate step. They cannot read v1.1 files or call the v1.1 contracts.
 
 v1.1 is not wire-compatible with v1.0. A v1.0 parser cannot read a v1.1 file, and a v1.0 JSON document is not a valid v1.1 file. If you are starting a new integration, use the TypeScript SDK.
@@ -11,7 +11,7 @@ v1.1 is not wire-compatible with v1.0. A v1.0 parser cannot read a v1.1 file, an
 
 | SDK | Package | Protocol | Install from | Runtime |
 |-----|---------|----------|--------------|---------|
-| TypeScript | `@notareum/sdk` 2.x | v1.1 (draft) | npm | Node.js 18 or newer, modern browsers, ESM only |
+| TypeScript | `@notareum/sdk` 2.x | v1.1 | npm | Node.js 18 or newer, modern browsers, ESM only |
 | Python | `notareum` 0.1.0 | v1.0 | The git repository. Not on PyPI. | Python 3.10 or newer |
 | Rust | `notareum` 0.1.0 | v1.0 | The git repository. Not on crates.io. | Rust edition 2021, Tokio |
 
@@ -40,7 +40,7 @@ tokio = { version = "1", features = ["full"] }
 
 ## What each SDK covers
 
-| Capability | TypeScript 2.x (v1.1 draft) | Python (v1.0) | Rust (v1.0) |
+| Capability | TypeScript 2.x (v1.1) | Python (v1.0) | Rust (v1.0) |
 |------------|:---------------------------:|:-------------:|:-----------:|
 | Mint a `.nota` file (`compose`, `check`, `sign`, `mint`) | Yes | No | No |
 | Read a v1.1 binary container under the reader trust rules | Yes | No | No |
@@ -84,12 +84,12 @@ Two points carry through every page of the TypeScript documentation:
 - **`notaId` identifies a file. `resourceId` identifies the resource the file describes.** Several files can describe one resource.
 - **A registered file is not a verified one.** Every minted file is registered. Only a file that a quorum of staked validators approved is `VERIFIED`.
 
-> **Testnet only.** Protocol v1.1 is a draft. Its contracts are deployed on Ethereum Sepolia, Polygon Amoy, BNB testnet, and Base Sepolia. Pass the addresses from [Contract Addresses](../reference/contract-addresses.md) wherever a code sample uses `contracts` or a `"0x..."` placeholder.
+> **Testnet only.** The v1.1 contracts are deployed on Ethereum Sepolia, Polygon Amoy, BNB testnet, and Base Sepolia. Pass the addresses from [Contract Addresses](../reference/contract-addresses.md) wherever a code sample uses `contracts` or a `"0x..."` placeholder.
 
 ## Entry points
 
 ```typescript
-// TypeScript, protocol v1.1 (draft)
+// TypeScript, protocol v1.1
 import { Notareum } from "@notareum/sdk";
 const ntm = Notareum({ provider, signer, contracts });
 ```

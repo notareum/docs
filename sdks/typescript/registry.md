@@ -1,6 +1,6 @@
 # TypeScript: Registry
 
-`RegistryClient`, reached as `ntm.registry`, wraps `NotareumNotaRegistry` and its Conformance Gate under protocol v1.1 (draft). The registry holds one record per minted file, keyed by `notaId`, and tracks for each resource which file is canonical. There is no separate registration step: minting is registration.
+`RegistryClient`, reached as `ntm.registry`, wraps `NotareumNotaRegistry` and its Conformance Gate under protocol v1.1. The registry holds one record per minted file, keyed by `notaId`, and tracks for each resource which file is canonical. There is no separate registration step: minting is registration.
 
 Two identifiers appear throughout:
 

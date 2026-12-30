@@ -1,6 +1,6 @@
 # TypeScript: Verification
 
-`VerificationClient`, reached as `ntm.verification`, wraps `NotareumVerificationEngine` under protocol v1.1 (draft). It handles **social verification**: staked validators attest to a minted file, and a quorum decides. Requests and attestations are keyed by `notaId`.
+`VerificationClient`, reached as `ntm.verification`, wraps `NotareumVerificationEngine` under protocol v1.1. It handles **social verification**: staked validators attest to a minted file, and a quorum decides. Requests and attestations are keyed by `notaId`.
 
 ## Two stages, kept apart
 

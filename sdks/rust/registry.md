@@ -1,6 +1,6 @@
 # Rust: Registry
 
-> **Protocol v1.0 only.** The Rust SDK implements protocol v1.0, in which a `.nota` file is a signed JSON document, a resource is registered with `register()`, and files are signed with EIP-191. It cannot create or read v1.1 files, which are binary containers created by minting, and it cannot call the v1.1 contracts. For protocol v1.1 (draft), use the [TypeScript SDK 2.x](../typescript/getting-started.md). This page documents the v1.0 API; the v1.0 specification is in the [protocol repository](https://github.com/notareum/protocol/tree/main/v1.0).
+> **Protocol v1.0 only.** The Rust SDK implements protocol v1.0, in which a `.nota` file is a signed JSON document, a resource is registered with `register()`, and files are signed with EIP-191. It cannot create or read v1.1 files, which are binary containers created by minting, and it cannot call the v1.1 contracts. For protocol v1.1, use the [TypeScript SDK 2.x](../typescript/getting-started.md). This page documents the v1.0 API; the v1.0 specification is in the [protocol repository](https://github.com/notareum/protocol/tree/main/v1.0).
 
 `RegistryClient` wraps the v1.0 `NotaRegistry` contract and is accessible as the `registry` field on the `Notareum` factory: `ntm.registry`. In protocol v1.1 there is no `register()` call: a file is registered by minting it, and records are keyed by `notaId`. It registers resources, resolves aliases, revokes records, and computes resource IDs locally. All on-chain methods are `async`; write methods require the client to be configured with a signer.
 

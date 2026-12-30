@@ -1,6 +1,6 @@
 # TypeScript: .nota Files
 
-`NotaFileClient`, reached as `ntm.nota`, creates and reads `.nota` files under protocol v1.1 (draft). Creating a file means minting it. Reading a file means deciding what you are allowed to say about it.
+`NotaFileClient`, reached as `ntm.nota`, creates and reads `.nota` files under protocol v1.1. Creating a file means minting it. Reading a file means deciding what you are allowed to say about it.
 
 In v1.1 a `.nota` file is a binary container. Revision 0 holds the content layer (`CONT`), optional metadata (`META`), the issuer's signature (`SIGN`), and the registry receipt (`RCPT`). Later revisions, called annexes, append cached status snapshots. See [.nota File Format](../../protocol/nota-file-format.md).
 

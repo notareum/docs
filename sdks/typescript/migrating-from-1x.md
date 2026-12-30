@@ -1,10 +1,10 @@
 # TypeScript: Migrating from 1.x
 
-`@notareum/sdk` 2.x implements protocol v1.1 (draft). It is not compatible with 1.x, which implemented protocol v1.0, because the protocol itself changed underneath it. This page lists what changed and shows how to move each piece of 1.x code.
+`@notareum/sdk` 2.x implements protocol v1.1. It is not compatible with 1.x, which implemented protocol v1.0, because the protocol itself changed underneath it. This page lists what changed and shows how to move each piece of 1.x code.
 
 ## What changed in the protocol
 
-| | v1.0 (SDK 1.x) | v1.1 draft (SDK 2.x) |
+| | v1.0 (SDK 1.x) | v1.1 (SDK 2.x) |
 |---|---|---|
 | The file | A JSON document with a `.nota` extension | A binary container with a JSON content layer inside |
 | Creating a file | Build, sign, serialize. Registration was a separate, optional call. | Mint it. The mint transaction passes the content through the Conformance Gate and writes the registry record. Unminted content is a draft, not a file. |
