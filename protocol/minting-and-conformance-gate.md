@@ -1,6 +1,6 @@
 # Minting and the Conformance Gate
 
-Under protocol v1.1 (draft) a `.nota` file is created by **minting** it: a `mint` transaction on `NotareumNotaRegistry` that carries the whole content layer through the **Conformance Gate**, an on-chain validator. If the content conforms, the registry stores a record and emits the content in an event. If it does not, the transaction reverts and no file exists. This page covers the mint flow, the gate's rules, what the gate records about control of a resource, and what the gate deliberately does not decide.
+Under protocol v1.1 a `.nota` file is created by **minting** it: a `mint` transaction on `NotareumNotaRegistry` that carries the whole content layer through the **Conformance Gate**, an on-chain validator. If the content conforms, the registry stores a record and emits the content in an event. If it does not, the transaction reverts and no file exists. This page covers the mint flow, the gate's rules, what the gate records about control of a resource, and what the gate deliberately does not decide.
 
 ## Why creation goes through a contract
 
@@ -127,7 +127,7 @@ The registry computes `notaId` and `resourceId` itself and refuses a gate that r
 | `MAX_SIGNATURE_BYTES` | 4,096 | Fixed per ruleset |
 | `mintFee` | 0 NOTA | Governance, at most `MAX_MINT_FEE` (10 NOTA) |
 
-These are draft values, pending governance ratification.
+These are initial values. They have not been put to a governance vote.
 
 > **Specified, not yet implemented.** The signature size limit in G2 (`MAX_SIGNATURE_BYTES`) is in the specification. The reference `NotareumConformanceGate` does not enforce it yet.
 

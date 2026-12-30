@@ -1,6 +1,6 @@
 # Slashing
 
-Slashing is the economic deterrent that keeps validators honest. When a validator is found guilty of misconduct through the dispute process, a tier-dependent share of their stake is burned and a reward is paid to the reporter. This page covers slash rates, burn mechanics, reporter rewards, and the reasoning behind them, as of protocol v1.1 (draft). For the full dispute lifecycle, and for content reports against a file, see [Dispute Resolution](dispute-resolution.md).
+Slashing is the economic deterrent that keeps validators honest. When a validator is found guilty of misconduct through the dispute process, a tier-dependent share of their stake is burned and a reward is paid to the reporter. This page covers slash rates, burn mechanics, reporter rewards, and the reasoning behind them, as of protocol v1.1. For the full dispute lifecycle, and for content reports against a file, see [Dispute Resolution](dispute-resolution.md).
 
 ## What can be slashed, and what cannot
 

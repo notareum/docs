@@ -1,6 +1,6 @@
 # Resource Registry
 
-The Notareum Resource Registry is the on-chain record of every `.nota` file and of the resources those files describe. It is implemented by the `NotareumNotaRegistry` contract. This page describes the registry as of protocol v1.1 (draft): the two identifiers, the record structure, the status lifecycle, how a file is replaced, which file speaks for a resource, and how aliases work.
+The Notareum Resource Registry is the on-chain record of every `.nota` file and of the resources those files describe. It is implemented by the `NotareumNotaRegistry` contract. This page describes the registry as of protocol v1.1: the two identifiers, the record structure, the status lifecycle, how a file is replaced, which file speaks for a resource, and how aliases work.
 
 ## What the registry answers
 

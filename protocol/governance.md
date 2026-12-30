@@ -1,6 +1,6 @@
 # Governance
 
-Notareum governance is designed to move from foundation stewardship to community ownership over three years. The native mechanism is vote-escrowed NOTA (veNOTA): locking NOTA for longer periods grants proportionally greater voting power, which ties governance to long-term commitment. This page covers the NOTA token properties, the veNOTA lock mechanism, governable parameters, access control roles, and the decentralization roadmap, as of protocol v1.1 (draft).
+Notareum governance is designed to move from foundation stewardship to community ownership over three years. The native mechanism is vote-escrowed NOTA (veNOTA): locking NOTA for longer periods grants proportionally greater voting power, which ties governance to long-term commitment. This page covers the NOTA token properties, the veNOTA lock mechanism, governable parameters, access control roles, and the decentralization roadmap, as of protocol v1.1.
 
 The token, veNOTA, allocation, and roles 0 through 6 are carried over from v1.0 unchanged. v1.1 adds the parameters and restricted functions that come with minting, the Conformance Gate, and content reports.
 

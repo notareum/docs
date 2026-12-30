@@ -1,6 +1,6 @@
 # Security
 
-This page describes the Notareum Protocol's security model as of protocol v1.1 (draft): the contract architecture, access control, the threats the protocol is designed against, and the emergency procedures. v1.1 adds two attack surfaces to those of v1.0. The protocol now decides on-chain which content may exist as a `.nota` file, and it ships a binary file format that wallets will parse from untrusted sources.
+This page describes the Notareum Protocol's security model as of protocol v1.1: the contract architecture, access control, the threats the protocol is designed against, and the emergency procedures. v1.1 adds two attack surfaces to those of v1.0. The protocol now decides on-chain which content may exist as a `.nota` file, and it ships a binary file format that wallets will parse from untrusted sources.
 
 ## What the protocol guarantees, and what it does not
 
@@ -198,7 +198,7 @@ The specification requires, before any mainnet deployment:
 5. An insurance fund capitalized at 5% of the TVL target.
 6. An emergency multisig with at least 3-of-5 signers, geographically distributed.
 
-Protocol v1.1 is a draft. No audit report has been published for it, and it is deployed on [testnets](../reference/contract-addresses.md) only.
+No audit report has been published for protocol v1.1, and it is deployed on [testnets](../reference/contract-addresses.md) only.
 
 ## Reporting a vulnerability
 

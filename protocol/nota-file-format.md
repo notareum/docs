@@ -1,8 +1,8 @@
 # .nota File Format
 
-A `.nota` file is a small binary container that carries a JSON description of a blockchain resource together with the proof that the description was minted through the Notareum registry. This page documents the format as of protocol v1.1 (draft): how the container is laid out, what the content layer holds, how the file's identity (`notaId`) is derived, and the rules a reader must follow before it shows anything to a user.
+A `.nota` file is a small binary container that carries a JSON description of a blockchain resource together with the proof that the description was minted through the Notareum registry. This page documents the format as of protocol v1.1: how the container is laid out, what the content layer holds, how the file's identity (`notaId`) is derived, and the rules a reader must follow before it shows anything to a user.
 
-> **Draft.** Protocol v1.1 is a draft. It is not wire-compatible with v1.0: a v1.0 `.nota` file was a JSON document, and a v1.1 reader does not accept one. See [Legacy v1.0 documents](#legacy-v1-0-documents).
+> **Not compatible with v1.0.** Protocol v1.1 is the active version. It is not wire-compatible with v1.0: a v1.0 `.nota` file was a JSON document, and a v1.1 reader does not accept one. See [Legacy v1.0 documents](#legacy-v1-0-documents).
 
 ## What changed from v1.0
 

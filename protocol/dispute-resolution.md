@@ -1,6 +1,6 @@
 # Dispute Resolution
 
-The protocol has two bonded challenge processes. A **validator dispute** accuses a validator of misconduct and can end in slashing. A **content report**, new in protocol v1.1 (draft), challenges a minted file and can end in its revocation. Both are decided by an arbitration committee. This page documents bonds, lifecycles, and outcomes for each.
+The protocol has two bonded challenge processes. A **validator dispute** accuses a validator of misconduct and can end in slashing. A **content report**, new in protocol v1.1, challenges a minted file and can end in its revocation. Both are decided by an arbitration committee. This page documents bonds, lifecycles, and outcomes for each.
 
 | | Validator dispute | Content report |
 |---|---|---|

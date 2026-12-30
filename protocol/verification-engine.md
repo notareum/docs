@@ -1,6 +1,6 @@
 # Verification Engine
 
-The Verification Engine performs **social verification**: the process by which staked validators attest to a minted `.nota` file. An issuer, or anyone else, submits a file to the engine; independent validators check it and vote; once a quorum approves, the file's registry status becomes `VERIFIED`. This page describes social verification as of protocol v1.1 (draft): the request lifecycle, the three levels, what validators are required to check, how a request resolves, and how fees settle.
+The Verification Engine performs **social verification**: the process by which staked validators attest to a minted `.nota` file. An issuer, or anyone else, submits a file to the engine; independent validators check it and vote; once a quorum approves, the file's registry status becomes `VERIFIED`. This page describes social verification as of protocol v1.1: the request lifecycle, the three levels, what validators are required to check, how a request resolves, and how fees settle.
 
 ## Two kinds of verification
 

@@ -1,8 +1,8 @@
 # Protocol Overview
 
-The Notareum Protocol is an open standard for a Universal Transfer Interface (UTI): a way to share blockchain resources as portable files that a recipient can check. This page describes protocol v1.1 (draft). It defines the `.nota` file as a binary container with a JSON content layer, a mint transaction through which every file is created and registered on-chain, optional social verification by staked validators, and a token model for validator incentives.
+The Notareum Protocol is an open standard for a Universal Transfer Interface (UTI): a way to share blockchain resources as portable files that a recipient can check. This page describes protocol v1.1. It defines the `.nota` file as a binary container with a JSON content layer, a mint transaction through which every file is created and registered on-chain, optional social verification by staked validators, and a token model for validator incentives.
 
-> **Draft.** v1.1 is the specification in progress. The reference contracts and the TypeScript SDK 2.x implement it; the Python and Rust SDKs implement v1.0. New parameter values are proposals pending governance ratification. The contracts are deployed on testnets only: see [Contract Addresses](../reference/contract-addresses.md).
+> **Active version.** v1.1 is the current version of the protocol and supersedes v1.0. The reference contracts and the TypeScript SDK 2.x implement it; the Python and Rust SDKs implement v1.0. The parameter values it introduces are initial values that have not been put to a governance vote. The contracts are deployed on testnets only: see [Contract Addresses](../reference/contract-addresses.md).
 
 ## What v1.1 changes
 
@@ -152,9 +152,9 @@ For an `n`-validator quorum with independent failure probability `p`, the probab
 | Validator minimum stake | 10,000 NOTA |
 | Unbonding period | 14 days |
 
-Values introduced in v1.1 are draft values. All v1.0 parameters are unchanged.
+Values introduced in v1.1 are initial values. All v1.0 parameters are unchanged.
 
-## Where the reference code trails the draft
+## Where the reference code trails the specification
 
 The specification states a few rules that the reference contracts and SDK do not enforce yet. The pages that describe them say so where it matters.
 

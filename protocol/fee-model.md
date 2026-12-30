@@ -1,6 +1,6 @@
 # Fee Model
 
-Protocol fees fund validator rewards, create deflationary pressure on NOTA supply through burning, and capitalize the treasury for ecosystem development. This page covers the four fee types, how they are collected, burn mechanics, treasury allocation, and validator distribution, as of protocol v1.1 (draft). All fees are denominated in NOTA.
+Protocol fees fund validator rewards, create deflationary pressure on NOTA supply through burning, and capitalize the treasury for ecosystem development. This page covers the four fee types, how they are collected, burn mechanics, treasury allocation, and validator distribution, as of protocol v1.1. All fees are denominated in NOTA.
 
 ## Fee types
 
@@ -29,7 +29,7 @@ Creating a `.nota` file requires a transaction, so creation always costs gas on 
 
 The initial value is zero because creating a file is the action the protocol most needs to be free of friction, and a wallet that wants to sponsor mints should not have to acquire NOTA to do so. Gas is the floor that prices registry spam. Governance may raise `mintFee` if spam appears, up to the cap. `MAX_MINT_FEE` is a contract constant, not a governance parameter, so no vote can raise the cost of creation beyond it.
 
-The mint fee is a draft value, pending governance ratification.
+The mint fee is an initial value. It has not been put to a governance vote.
 
 ## Alias fee
 

@@ -1,6 +1,6 @@
 # Validator Network
 
-Validators are the economic backbone of the Notareum trust layer. They stake NOTA, attest to minted `.nota` files, earn fees and rewards, and face slashing if they misbehave. This page covers what validators do, how the network is structured, and the operational responsibilities that come with the role, as of protocol v1.1 (draft). For the detailed staking mechanics and tier parameters, see [Staking and Tiers](staking-and-tiers.md).
+Validators are the economic backbone of the Notareum trust layer. They stake NOTA, attest to minted `.nota` files, earn fees and rewards, and face slashing if they misbehave. This page covers what validators do, how the network is structured, and the operational responsibilities that come with the role, as of protocol v1.1. For the detailed staking mechanics and tier parameters, see [Staking and Tiers](staking-and-tiers.md).
 
 ## What a validator does
 
