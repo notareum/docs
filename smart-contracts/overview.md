@@ -111,7 +111,7 @@ The other two are replaced instead:
 
 The contracts do not enforce that minimum: the delay is part of each grant. To see who can upgrade a deployment and how much notice you would get, read the role from its access manager. See [AccessManager](access-manager.md#upgrading-contracts).
 
-> On the testnets nobody holds `ROLE_UPGRADER` yet. The deployer is the admin and can grant it. See [Contract Addresses](../reference/contract-addresses.md).
+> On the testnets nobody holds `ROLE_UPGRADER` yet. It is meant for governance, and will be granted once the governance layer is complete. Until then the deployer, as admin, could still grant it. See [Contract Addresses](../reference/contract-addresses.md).
 
 ## Deployment
 
