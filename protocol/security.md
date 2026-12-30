@@ -54,6 +54,7 @@ Role definitions are on the [Governance](governance.md#access-control-roles) pag
 
 | Contract | Function | Required role |
 |---|---|---|
+| Every upgradeable contract | `upgradeToAndCall` | `ROLE_UPGRADER` (7-day execution delay) |
 | NOTAToken | `mint`, `burn` | `ROLE_OPERATOR` |
 | NOTAToken, VeNOTA | `pause` / `unpause` | `ROLE_PAUSER` |
 | ValidatorStaking | `slash` | `ROLE_SLASHING_ARBITRATOR` |
@@ -154,6 +155,7 @@ Role definitions are on the [Governance](governance.md#access-control-roles) pag
 * A ruleset never relaxes the Content Safety Rules or the signature requirement.
 * Every denylist change is an event; removals require `ROLE_PROTOCOL_ADMIN`.
 * Existing records are never invalidated by a ruleset change.
+* An upgrade of the registry could bypass all of these, so upgrades carry at least the same delay (T12).
 
 ### T11: Registry spam
 
@@ -162,6 +164,17 @@ Role definitions are on the [Governance](governance.md#access-control-roles) pag
 * Every mint costs gas linear in content size, and governance may set a non-zero `mintFee`.
 * An issuer holds at most one open file per resource.
 * Look-alike files are `REGISTERED` and `CLAIMED`. The canonical pointer and verification status are what readers and indexers rank by.
+
+### T12: Malicious or faulty upgrade
+
+**Risk:** whoever controls `ROLE_UPGRADER` installs an implementation that takes staked or locked NOTA, rewrites file records, or removes a limit. Or an honest upgrade corrupts stored state through an incompatible storage layout. **Impact:** critical. An upgrade can change any rule of a contract, including its constants.
+
+* Upgrades have a role of their own with a 7-day execution delay, and the new source must be published and verified first. See [Governance](governance.md#upgrading-contracts).
+* An upgrade is a public on-chain operation for the whole delay and can be cancelled during it.
+* The storage layout of a new implementation is checked against the deployed one before the upgrade is scheduled.
+* An implementation cannot be initialized on its own, and a proxy is initialized in the transaction that creates it.
+
+The delay gives notice, and not always an exit. A stake takes 14 days to unbond and a veNOTA lock can run for four years, so a participant who objects to an upgrade cannot always withdraw in time.
 
 ## Privacy
 
@@ -174,18 +187,18 @@ Minting publishes the full content layer and metadata in calldata and event logs
 Every protocol contract exposes `pause()`, restricted to `ROLE_PAUSER`. When paused:
 
 * `mint`, `requestVerification`, `submitAttestation`, `stake`, `requestUnstake`, `createLock`, and other state-changing operations revert.
-* Configuration functions, including `setConformanceGate` and the denylist, remain callable, since the incident procedure depends on them.
+* Configuration functions, including `setConformanceGate` and the denylist, and upgrades remain callable, since the incident procedure depends on them.
 * Read operations remain available.
 
 While the registry is paused no `.nota` file can be created. Pausing halts the protocol's primary function and should be as brief as the incident allows.
 
-### Replacing a component
+### Fixing a contract
 
-Protocol contracts are not upgradeable; there is no proxy pattern. An emergency fix means deploying new contracts and migrating state.
+Seven of the nine contracts are [upgradeable](../smart-contracts/overview.md#upgrades). A defect in one of them is fixed by deploying a corrected implementation and upgrading the proxy to it. A defect in the Conformance Gate is fixed by deploying a corrected gate and calling `setConformanceGate`.
 
-The Conformance Gate is the one component designed to be replaced. A defect in the gate is fixed by deploying a corrected gate and calling `setConformanceGate`. For an actively exploited defect, the registry is paused for the duration of the delay.
+Neither is exempt from its delay in an emergency. For an actively exploited defect, the affected contracts are paused for the duration of the delay.
 
-A `notaId` is bound to the registry's address through the EIP-712 domain. Migrating the registry to a new address therefore changes the identity of every file. Any registry migration must carry forward a mapping from old to new `notaId` and is treated as a major protocol version.
+A `notaId` is bound to the registry's address through the EIP-712 domain. An upgrade keeps the address, so every `notaId` stays valid. Migrating the registry to a new address changes the identity of every file. Any registry migration must carry forward a mapping from old to new `notaId` and is treated as a major protocol version.
 
 ## Before mainnet
 

@@ -16,7 +16,7 @@ The token, veNOTA, allocation, and roles 0 through 6 are carried over from v1.0 
 | Initial supply | 1,000,000,000 NOTA |
 | Extensions | ERC20Votes, ERC20Permit, ERC20Burnable, ERC20Pausable |
 
-The initial supply is minted to the deployer at construction. Additional token minting is possible through `mint(address, uint256)`, restricted to `ROLE_OPERATOR`, for goal-oriented distribution tied to KPIs. (This is the token's own `mint`, unrelated to minting a `.nota` file on the registry.) See [$NOTA Token](../token/nota-token.md) for the economic design.
+The initial supply is minted once, at deployment, to an address the deployer names. Additional token minting is possible through `mint(address, uint256)`, restricted to `ROLE_OPERATOR`, for goal-oriented distribution tied to KPIs. (This is the token's own `mint`, unrelated to minting a `.nota` file on the registry.) See [$NOTA Token](../token/nota-token.md) for the economic design.
 
 ## veNOTA vote-escrow
 
@@ -83,6 +83,7 @@ Require a veNOTA supermajority plus a timelock.
 * Unbonding period duration
 * Maximum burn rate
 * Replacement of the Conformance Gate (`setConformanceGate`), which changes the ruleset every future mint must pass
+* Upgrades of the protocol contracts (`upgradeToAndCall`), which can change any rule of a contract, including its constants
 
 ### Category B: Economic
 
@@ -122,6 +123,19 @@ With OpenZeppelin `AccessManager`, a delay belongs to a role grant, not to a fun
 
 > **Specified, not yet implemented.** `ROLE_GATE_ADMIN` does not exist in the reference `NotareumAccessManager`. There, `setConformanceGate` is assigned to `ROLE_PROTOCOL_ADMIN` and carries no dedicated delay.
 
+## Upgrading contracts
+
+Seven of the nine contracts are [upgradeable](../smart-contracts/overview.md#upgrades). An upgrade of the registry could install a different gate or drop the rules the registry enforces itself, so the guarantee above holds only if upgrades wait at least as long. `upgradeToAndCall` takes effect only after a delay of at least 7 days (`UPGRADE_DELAY`), never shorter than the delay on gate replacement.
+
+* `upgradeToAndCall` is the only function assigned to `ROLE_UPGRADER`.
+* Every grant of `ROLE_UPGRADER` carries an execution delay of at least 7 days, and the role's grant delay is at least as long.
+* The new implementation's source is published and verified before the upgrade is scheduled.
+* An upgrade of the registry preserves every file record and does not change the EIP-712 domain, so every existing `notaId` stays valid.
+
+As with the gate, the guarantee is only as strong as the delay on `ROLE_ADMIN`, which can grant the role.
+
+> **Set by the deployer, not by the code.** The reference `NotareumAccessManager` defines `ROLE_UPGRADER` and assigns `upgradeToAndCall` to it. The delay belongs to each grant, and the contract does not enforce a minimum.
+
 ## Access control roles
 
 All privileged operations are gated through `NotareumAccessManager`, which extends OpenZeppelin `AccessManager`.
@@ -136,6 +150,7 @@ All privileged operations are gated through `NotareumAccessManager`, which exten
 | 5 | `ROLE_PAUSER` | Emergency pause across all contracts |
 | 6 | `ROLE_OPERATOR` | Contract-to-contract calls: the Verification Engine and Slashing Manager changing a file's status, staking record keeping |
 | 7 | `ROLE_GATE_ADMIN` | Replaces the Conformance Gate, and nothing else. Specified; not yet in the reference contracts |
+| 8 | `ROLE_UPGRADER` | Upgrades the protocol contracts, and nothing else. Granted only with an execution delay of at least 7 days |
 
 ## Progressive decentralization
 
@@ -149,13 +164,15 @@ Governance follows a three-phase roadmap.
 
 ## Timelock
 
-All governance-controlled Category A and B parameter changes should be subject to a timelock of at least 48 hours before execution, so that the community can review a proposal and respond before it takes effect. Gate replacement has its own, longer delay as described above.
+All governance-controlled Category A and B parameter changes should be subject to a timelock of at least 48 hours before execution, so that the community can review a proposal and respond before it takes effect. Gate replacement and contract upgrades have their own, longer delay as described above.
 
 ## Security considerations
 
 **Plutocracy risk.** The 10x multiplier for long-term lockers gives large lockers disproportionate power. The protocol should implement voter participation thresholds and quorum minimums.
 
 **Governance attack window.** The 14-day unbonding period limits how quickly an attacker can acquire and then exit validator stake after a governance attack. Lock periods from 91 days to 1,461 days further commit voting capital.
+
+**Control of upgrades.** Whoever holds `ROLE_UPGRADER` can change any rule of an upgradeable contract. See [T12 in the threat model](security.md#threat-model).
 
 **Control of the mint boundary.** Whoever controls gate replacement and the denylist controls which content can be minted. See [T10 in the threat model](security.md#threat-model).
 
