@@ -257,7 +257,7 @@ The mechanism of locking a token for a period to receive time-weighted governanc
 ## W
 
 ### Whitepaper
-"The Notareum Protocol: A Universal Transfer Interface for Verified Blockchain Resource Sharing", the paper that explains the design of the protocol. Version 1.1, November 2026, describes protocol v1.1. Where the paper and the specification differ, the specification is the authority. See [Whitepaper](../resources/whitepaper.md).
+"The Notareum Protocol: A Universal Transfer Interface for Verified Blockchain Resource Sharing", the paper that explains the design of the protocol. Version 1.1.1, December 2026, describes protocol v1.1. Where the paper and the specification differ, the specification is the authority. See [Whitepaper](../resources/whitepaper.md).
 
 ## Related pages
 
