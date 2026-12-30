@@ -94,17 +94,17 @@ All v1.0 parameters are unchanged.
 - Both implement protocol v1.0. They cannot create or read v1.1 files and cannot call the v1.1 contracts.
 - Neither package is published to PyPI or crates.io. Both are installed from their git repositories. See [Python: Getting Started](../sdks/python/getting-started.md) and [Rust: Getting Started](../sdks/rust/getting-started.md).
 
-## TypeScript SDK 2.0.0 – 2026-11-26
-
-The first SDK release for protocol v1.1 (draft). It is not compatible with 1.x. See [Migrating from 1.x](../sdks/typescript/migrating-from-1x.md).
-
-### Breaking changes
 ## TypeScript SDK 2.1.0 – 2026-12-16
 
 - A contract account's signature over 4,096 bytes is rejected when a file is read.
 - A mint with such a signature is refused before anything is sent. The preflight reports rule G2, and `mintArguments` throws.
 - `NOTA_MAX_SIGNATURE_BYTES` is exported.
 
+## TypeScript SDK 2.0.0 – 2026-11-26
+
+The first SDK release for protocol v1.1 (draft). It is not compatible with 1.x. See [Migrating from 1.x](../sdks/typescript/migrating-from-1x.md).
+
+### Breaking changes
 
 - **Files.** A `.nota` file is a binary container, not JSON. `NotaBuilder`, `parse`, `validate`, `isValid`, and `serialize` are removed. `create()` is asynchronous, mints, and returns the file as bytes: there is no unminted `.nota` file. The v1.0 builder, parser, validator, and EIP-191 signer remain only under the legacy namespace.
 - **Registry.** `registerResource` and `revokeResource` are removed; minting is registration. `getResource` returns the v1.1 resource (type, chain, identifier, canonical file) or `null`, and `resolveAlias` returns a `notaId` instead of a `resourceId`.
