@@ -2,7 +2,7 @@
 
 This guide is for teams building wallets, exchanges, block explorers, marketplaces, and custody platforms that want to read `.nota` files and show their users what is known about them. The integration is entirely read-side: you do not run validators, mint files, or hold NOTA.
 
-It describes protocol v1.1 (draft) and uses the TypeScript SDK 2.x. The Python and Rust SDKs implement v1.0 and cannot read v1.1 files yet.
+It describes protocol v1.1 and uses the TypeScript SDK 2.x. The Python and Rust SDKs implement v1.0 and cannot read v1.1 files yet.
 
 ## What a reader is responsible for
 

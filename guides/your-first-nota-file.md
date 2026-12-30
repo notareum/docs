@@ -7,7 +7,7 @@ This guide takes you from an empty project to a `.nota` file you can share with 
 3. Handed it to a recipient.
 4. Read it on the recipient side and confirmed it against the registry.
 
-Under protocol v1.1 (draft) a file is created by minting it through the registry. Content that has not been minted is a *draft*. A draft is not a `.nota` file and must not be saved or shared with the `.nota` extension.
+Under protocol v1.1 a file is created by minting it through the registry. Content that has not been minted is a *draft*. A draft is not a `.nota` file and must not be saved or shared with the `.nota` extension.
 
 ## Prerequisites
 

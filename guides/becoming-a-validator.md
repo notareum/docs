@@ -1,6 +1,6 @@
 # Becoming a Validator
 
-Validators perform social verification. When someone submits a minted `.nota` file to the Verification Engine, validators check it and vote to approve or reject it. They earn NOTA from verification fees, and they put stake at risk: a validator who approves a file that fails the required checks can be disputed and slashed. This guide walks through tiers, staking, the attestation workflow, daily limits, rewards, and exit, under protocol v1.1 (draft).
+Validators perform social verification. When someone submits a minted `.nota` file to the Verification Engine, validators check it and vote to approve or reject it. They earn NOTA from verification fees, and they put stake at risk: a validator who approves a file that fails the required checks can be disputed and slashed. This guide walks through tiers, staking, the attestation workflow, daily limits, rewards, and exit, under protocol v1.1.
 
 Examples use the TypeScript SDK 2.x and reuse `provider`, `signer`, `contracts`, and `ntm` from the [Quick Start](../getting-started/quickstart.md).
 

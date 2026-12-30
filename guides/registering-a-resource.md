@@ -1,6 +1,6 @@
 # Registering a Resource
 
-Under protocol v1.1 (draft) there is no separate registration step. A `.nota` file is created by **minting** it, and the mint is the registry record. So "registering a resource" means minting a file that describes it.
+Under protocol v1.1 there is no separate registration step. A `.nota` file is created by **minting** it, and the mint is the registry record. So "registering a resource" means minting a file that describes it.
 
 [Your First .nota File](your-first-nota-file.md) did this in one call with `ntm.nota.create()`. This guide takes the same flow apart: compose, preflight, fees, sign, mint. It then covers what comes after: looking a file up, replacing it, and revoking it.
 

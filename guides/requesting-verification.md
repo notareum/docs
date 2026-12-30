@@ -2,7 +2,7 @@
 
 Every `.nota` file is registered when it is minted. That is registry verification: the content passed the Conformance Gate, and anyone can confirm the file against the registry. It says the file is well formed and signed. It does not say the content is true.
 
-**Social verification** is the optional second stage. You submit a minted file to the Verification Engine, independent staked validators check it, and if a quorum approves, the file's status becomes `VERIFIED`. This guide covers the three levels, what validators check, and the request flow under protocol v1.1 (draft).
+**Social verification** is the optional second stage. You submit a minted file to the Verification Engine, independent staked validators check it, and if a quorum approves, the file's status becomes `VERIFIED`. This guide covers the three levels, what validators check, and the request flow under protocol v1.1.
 
 Examples use the TypeScript SDK 2.x and reuse `provider`, `signer`, `contracts`, and `ntm` from the [Quick Start](../getting-started/quickstart.md).
 
