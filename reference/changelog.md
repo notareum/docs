@@ -16,7 +16,8 @@ This page summarizes the changelogs kept in the repositories themselves, which a
 
 ### Protocol v1.1
 
-- Contract upgrades are specified: `ROLE_UPGRADER`, a delay of at least 7 days, and threat T12. The security chapter said before that no contract was upgradeable. The file format, consensus rules, and economic parameters are unchanged. See [Governance](../protocol/governance.md#upgrading-contracts).
+- Contract upgrades are specified: `ROLE_UPGRADER`, a delay of at least 7 days, and threat T12. The security chapter said before that no contract was upgradeable. The file format, consensus rules, and rates are unchanged. See [Governance](../protocol/governance.md#upgrading-contracts).
+- The reporter's reward on a guilty verdict is paid out of the slashed tokens, so 90% of a slash is burned. The specification burned all of it and paid a reward as well, without naming a source. See [Slashing](../protocol/slashing.md#reporter-reward).
 
 ### Contracts
 
@@ -24,6 +25,7 @@ This page summarizes the changelogs kept in the repositories themselves, which a
 - The four rules under "Specified, not yet implemented" in Protocol v1.1 below are not enforced.
 - `NotareumFeeManager` now restricts `collectFee` and `distributeFees` to `ROLE_OPERATOR`, as the specification requires. `distributeFees` refuses an empty list and carries what it cannot split to the next distribution, and `NotareumVerificationEngine` pays the unrefunded part of a rejected fee in through `collectFee`. See [FeeManager](../smart-contracts/fee-manager.md).
 - Seven of the nine contracts are upgradeable, through UUPS proxies. Upgrades answer to a new role, `ROLE_UPGRADER` (role 8). Every existing function and event is unchanged, so SDK 2.x works with them as it is. See [Upgrades](../smart-contracts/overview.md#upgrades).
+- `NotareumSlashingManager` no longer pays a reporter's reward from the bonds of other open disputes. The fix is in the source and reaches the testnets with an upgrade. See [SlashingManager](../smart-contracts/slashing-manager.md#resolvedispute).
 - `NotareumNOTAToken` mints the initial supply to an address given at initialization, and no longer to whoever deploys it.
 - Deployed on Ethereum Sepolia, Polygon Amoy, BNB Smart Chain Testnet, and Base Sepolia, with verified sources. There is no mainnet deployment. **On 2026-12-30 the deployments on all four testnets were replaced by upgradeable contracts at new addresses.** See [Contract Addresses](contract-addresses.md).
 
